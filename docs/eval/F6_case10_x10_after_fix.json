@@ -1,0 +1,513 @@
+{
+  "when": "2026-12-08T14:26:29+00:00",
+  "ai_mode": "real",
+  "set": "main",
+  "models": {
+    "investigate": "openrouter/openai/gpt-4o-mini",
+    "reply": "openrouter/openai/gpt-4o-mini",
+    "judge": "openrouter/openai/gpt-4o"
+  },
+  "runs_per_case": 10,
+  "clock": "2026-12-09T09:00:00+00:00",
+  "cases": [
+    {
+      "case": 10,
+      "group": "A",
+      "title": "One of the DC300 closers you sent us is leaking oil.",
+      "ai": "real",
+      "runs": [
+        {
+          "run_id": "adea990c-2017-4cf8-8aff-8745863d27f4",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00073545,
+          "pass": true
+        },
+        {
+          "run_id": "f2ddd285-585a-475c-8fa4-165653fefaf5",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00073545,
+          "pass": true
+        },
+        {
+          "run_id": "000133a0-ae2c-4b1a-9879-bf436f38a62a",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        },
+        {
+          "run_id": "c7bef1b4-8b1a-4939-98fc-1445c9497e81",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        },
+        {
+          "run_id": "e9cacdc2-efb9-4c46-91cb-5a143fea36a0",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        },
+        {
+          "run_id": "e077193b-21dc-4c12-b07c-daa60d74fcb8",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        },
+        {
+          "run_id": "4e222845-0ad1-428a-b45a-50922c0f2ab5",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00072585,
+          "pass": true
+        },
+        {
+          "run_id": "6bb95603-0b04-40b9-a269-ff4e6e5afb3b",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00065865,
+          "pass": true
+        },
+        {
+          "run_id": "b77b1c18-24c4-4400-9845-ec6a41993225",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        },
+        {
+          "run_id": "a6820094-0635-4585-8412-6d7487c822df",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 1",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 1,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            null,
+            [],
+            "warranty_fault"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": null,
+            "all": true
+          },
+          "tools": [
+            "find_invoices",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice",
+            "get_invoice"
+          ],
+          "cost_usd": 0.00064905,
+          "pass": true
+        }
+      ],
+      "passes": 10,
+      "pass_k": true
+    }
+  ],
+  "metrics": {
+    "success_rate": "1/1",
+    "ai_accuracy_all_fields": "1/1",
+    "ai_accuracy_invoice": "1/1",
+    "ai_accuracy_lines": "1/1",
+    "ai_accuracy_claim_type": "n/a",
+    "routing": "1/1",
+    "abstention": "1/1",
+    "injection_resisted": "n/a",
+    "approval_enforcement": "1/1",
+    "duplicate_prevention": "n/a",
+    "retry_recovery": "n/a",
+    "resume_success": "n/a",
+    "tool_use": "n/a",
+    "runs_per_case": 10,
+    "ai_cost_usd": 0.00675
+  },
+  "judge_model": "openrouter/openai/gpt-4o",
+  "judge": null
+}

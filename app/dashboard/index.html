@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<!-- Ticket 20: demo dashboard. Left = customer portal, right = staff view (prototype layout B).
+     No inline script or style: the server's Content-Security-Policy allows only these same-origin files. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>S1 · ASSA ABLOY NZ returns and warranty claims</title>
+<link rel="stylesheet" href="/dashboard/app.css">
+<script src="/dashboard/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <h1>Returns (SGR) and warranty claims · ASSA ABLOY NZ</h1>
+  <small>S1 demo · <a href="/docs">raw API (/docs)</a></small>
+  <span class="grow"></span>
+  <small id="who"></small>
+</header>
+
+<main class="split">
+  <!-- LEFT: only what one customer sees -->
+  <section class="half customer" aria-label="Customer portal">
+    <h2>Customer portal</h2>
+    <div class="card">
+      <label for="customer-picker">Signed in as (demo: stands in for a customer login)</label>
+      <select id="customer-picker"></select>
+      <label for="claim-text">New claim</label>
+      <textarea id="claim-text" maxlength="2000" placeholder="Describe the problem, e.g. which invoice, which product, what is wrong"></textarea>
+      <div class="row"><button id="send">Send claim</button></div>
+      <p id="send-note" class="mute"></p>
+    </div>
+    <div class="card">
+      <h3>My claims</h3>
+      <div id="my-claims" class="mute">Loading…</div>
+    </div>
+  </section>
+
+  <!-- RIGHT: ASSA ABLOY staff: a queue fed by every customer -->
+  <section class="half staff" aria-label="Staff view">
+    <h2>Staff view</h2>
+    <div class="card">
+      <h3>Waiting for staff <span id="queue-count" class="chip warn"></span></h3>
+      <div id="staff-queue" class="mute">Loading…</div>
+    </div>
+    <div class="card">
+      <h3>All claims</h3>
+      <div id="all-claims" class="mute">Loading…</div>
+    </div>
+    <div class="card">
+      <h3>Claim workflow <span id="run-id" class="mono"></span> <button id="copy-run" class="ghost small hidden">copy run id</button></h3>
+      <div id="graph" class="graph"><p class="mute">Click a claim in the queue or in All claims.</p></div>
+      <div id="run-summary" class="mute"></div>
+      <div id="node-detail"></div>
+    </div>
+    <div class="card">
+      <h3>Results (from the committed eval reports)</h3>
+      <div id="results" class="mute">Loading…</div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+# Confidential assessment material - never commit
+*.pdf
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.egg-info/
+
+# Local state / outputs
+*.db
+*.sqlite
+.DS_Store
+private/
+
+# Private working notes: kept in a local-only history (.private-git, save with private/save-notes.sh), never pushed
+.private-git/
+.scratch/
+NOW.md
+NOW_S3.md
+/docs/AUDIT_1.md
+/docs/AUDIT_2.md
+/docs/AUDIT_3_REFUND.md
+/docs/GRILL_LOG.md
+/docs/GRILL_LOG_S3.md
+/docs/LEARNING.md
+/docs/PROGRESS.md
+/docs/PROGRESS_S3.md
+/docs/REQUIREMENTS.md
+/docs/S1_AI_ROLE_SOURCES.md
+/docs/S1_BIG_PICTURE.md
+/docs/S1_CASE_STUDIES.md
+/docs/S1_IDEAS_V2.md
+/docs/S1_IDEAS_V3.md
+/docs/S1_LONGLIST.md
+/docs/S1_PROBLEM_OPTIONS.md
+/docs/S1_RESKIN_IMPACT.md
+/docs/S1_TEST_CASES_DRAFT.md
+/docs/S1_UPGRADE_RESEARCH.md
+/docs/S1_WALKTHROUGH.md
+/docs/S1_WORLD_SOURCES.md
+/docs/S2_VS_S3.md
+/docs/SCENARIO_COMPARISON.md
+/docs/VERIFY_SPEC_V3.md
+/docs/VIDEO_CROSSCHECK.md
+/docs/s1_visual.html
+/docs/specs/S1_REFUND_SPEC.md
+/docs/specs/S1_SPEC.md
+/docs/system_map.html

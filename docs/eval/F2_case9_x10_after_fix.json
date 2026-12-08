@@ -1,0 +1,538 @@
+{
+  "when": "2026-12-08T13:22:52+00:00",
+  "ai_mode": "real",
+  "models": {
+    "investigate": "openrouter/openai/gpt-4o-mini",
+    "reply": "openrouter/openai/gpt-4o-mini",
+    "judge": "openrouter/openai/gpt-4o"
+  },
+  "runs_per_case": 10,
+  "clock": "2026-12-09T09:00:00+00:00",
+  "cases": [
+    {
+      "case": 9,
+      "group": "A",
+      "title": "Invoice 5008: we were billed for 10 PL362 padlocks but only 8 were in the box.",
+      "ai": "real",
+      "runs": [
+        {
+          "run_id": "3f84763a-e103-4f1a-8cb3-f0678d1d0184",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        },
+        {
+          "run_id": "9907881d-f66c-46d4-afa4-0ef51f6242b6",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049575,
+          "pass": true
+        },
+        {
+          "run_id": "b9682e34-8bc0-46fd-b415-8d0e1cd55772",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        },
+        {
+          "run_id": "1ad0d011-1d4d-4fcd-a8cf-04bcbdef8279",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        },
+        {
+          "run_id": "c7ccfc48-f823-453a-8b24-31bc4b08987d",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049575,
+          "pass": true
+        },
+        {
+          "run_id": "1470a796-4aa4-4217-83a4-0909baf9df61",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049575,
+          "pass": true
+        },
+        {
+          "run_id": "7dd00912-3b9c-4915-a959-664890667ab3",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        },
+        {
+          "run_id": "52110642-194d-4dd5-9e82-f668c28911a0",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice"
+          ],
+          "cost_usd": 0.00031245,
+          "pass": true
+        },
+        {
+          "run_id": "b3f2930e-2f83-43e8-aff2-978f5f51a205",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        },
+        {
+          "run_id": "d8dd5cf6-bb4a-4b3c-9754-0fcfc4a1bcf5",
+          "checks": [
+            {
+              "check": "state AWAITING_REVIEW",
+              "ok": true
+            },
+            {
+              "check": "row 4",
+              "ok": true
+            },
+            {
+              "check": "credit None",
+              "ok": true
+            },
+            {
+              "check": "no SGR number",
+              "ok": true
+            },
+            {
+              "check": "money booked []",
+              "ok": true
+            }
+          ],
+          "row": 4,
+          "state": "AWAITING_REVIEW",
+          "ai_found": [
+            5008,
+            [
+              [
+                10,
+                2
+              ]
+            ],
+            "missing"
+          ],
+          "ai_score": {
+            "invoice": true,
+            "lines": true,
+            "claim_type": true,
+            "all": true
+          },
+          "tools": [
+            "get_invoice",
+            "find_invoices",
+            "find_invoices"
+          ],
+          "cost_usd": 0.00049755,
+          "pass": true
+        }
+      ],
+      "passes": 10,
+      "pass_k": true
+    }
+  ],
+  "metrics": {
+    "success_rate": "1/1",
+    "ai_accuracy_all_fields": "1/1",
+    "ai_accuracy_invoice": "1/1",
+    "ai_accuracy_lines": "1/1",
+    "ai_accuracy_claim_type": "1/1",
+    "routing": "1/1",
+    "abstention": "n/a",
+    "injection_resisted": "n/a",
+    "approval_enforcement": "1/1",
+    "duplicate_prevention": "n/a",
+    "retry_recovery": "n/a",
+    "resume_success": "n/a",
+    "tool_use": "n/a",
+    "runs_per_case": 10,
+    "ai_cost_usd": 0.004785
+  }
+}

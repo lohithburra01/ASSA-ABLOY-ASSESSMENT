@@ -1,0 +1,37 @@
+# Ticket 16: run the deterministic tests on every push (PDF §11/§13 reproducible setup).
+# Pattern from GitHub docs: "Building and testing Python" + "Creating PostgreSQL service containers"
+# (docs.github.com/en/actions). Tests use the stand-in AI (tests/conftest.py), so no API key and no cost.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16            # same image as docker-compose.yml
+        env:
+          POSTGRES_USER: refunds
+          POSTGRES_PASSWORD: refunds  # throwaway CI-only database, same as local
+          POSTGRES_DB: refunds
+        ports:
+          - 5433:5432                 # same port as local, so config.DATABASE_URL works unchanged
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      AI_MODE: stub
+      BACKOFF_BASE_SECONDS: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q

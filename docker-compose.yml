@@ -1,0 +1,10 @@
+# Local Postgres for development and tests (ticket 01). Start: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: refunds
+      POSTGRES_PASSWORD: refunds   # local-only throwaway password; Azure uses Key Vault (ticket 16)
+      POSTGRES_DB: refunds
+    ports:
+      - "5433:5432"   # 5433 so it can't clash with a Postgres already on 5432

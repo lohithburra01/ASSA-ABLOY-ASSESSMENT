@@ -1,0 +1,18 @@
+.env
+.env.*
+private/
+*.pdf
+.git/
+.scratch/
+docs/
+tests/
+evals/
+**/__pycache__/
+# ticket 20: the dashboard reads exactly these committed files (spec: results data in the image)
+!evals/__init__.py
+!evals/compare.py
+!docs/eval/after_F6_real.json
+!docs/eval/HELDOUT_after_F6_real.json
+!docs/eval/with_judge_real_after_fixes.json
+!docs/eval/COST_baseline_real.json
+!docs/eval/COST_optimized_real.json

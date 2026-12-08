@@ -1,0 +1,39 @@
+{
+  "_source": "Files and render arguments copied from the F1 repo make_<track>_2026_lap.bat (render line). Brazil's --display-laptime/--tagline are left out (R6: displayed lap time = simulated lap time).",
+  "zandvoort": {
+    "track_name": "Dutch Grand Prix",
+    "zoom": 30,
+    "outline": "data/tracks/dutch_grand_prix_outline.json",
+    "raceline": "data/tracks/dutch_grand_prix_raceline.json",
+    "elevation": "data/tracks/dutch_grand_prix_elevation.json",
+    "sim_lap": "data/laps/zandvoort_2026_synthetic.csv",
+    "real_lap": "data/laps/reference_2025_zandvoort_q.csv"
+  },
+  "spa": {
+    "track_name": "Belgian Grand Prix",
+    "zoom": 30,
+    "outline": "data/tracks/belgian_grand_prix_outline.json",
+    "raceline": "data/tracks/belgian_grand_prix_raceline.json",
+    "elevation": "data/tracks/belgian_grand_prix_elevation.json",
+    "sim_lap": "data/laps/spa_2026_synthetic.csv",
+    "real_lap": "data/laps/reference_2025_spa_q.csv"
+  },
+  "hungary": {
+    "track_name": "Hungarian Grand Prix",
+    "zoom": 26,
+    "outline": "data/tracks/hungarian_grand_prix_outline.json",
+    "raceline": "data/tracks/hungarian_grand_prix_raceline.json",
+    "elevation": "data/tracks/hungarian_grand_prix_elevation.json",
+    "sim_lap": "data/laps/hungary_2026_synthetic.csv",
+    "real_lap": "data/laps/reference_2025_hungary_q.csv"
+  },
+  "brazil": {
+    "track_name": "Sao Paulo Grand Prix",
+    "zoom": 20,
+    "outline": "data/tracks/sao_paulo_grand_prix_outline.json",
+    "raceline": "data/tracks/sao_paulo_grand_prix_raceline.json",
+    "elevation": "data/tracks/sao_paulo_grand_prix_elevation.json",
+    "sim_lap": "data/laps/sao_paulo_2026_synthetic.csv",
+    "real_lap": "data/laps/reference_2025_brazil_q.csv"
+  }
+}
