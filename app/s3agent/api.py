@@ -1,5 +1,6 @@
 """S3 API on the S1 app (spec "API"). On Azure every call is behind Microsoft sign-in."""
 import uuid
+from contextlib import asynccontextmanager
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
@@ -8,7 +9,15 @@ from pydantic import BaseModel, Field
 from app import config
 from app.s3agent import agent, store
 
-router = APIRouter(tags=["S3 code agent"])
+
+@asynccontextmanager
+async def lifespan(_app):
+    """App start = restart: in-progress runs end FAILED. FastAPI merges a router's lifespan into the app's."""
+    store.fail_in_progress()
+    yield
+
+
+router = APIRouter(tags=["S3 code agent"], lifespan=lifespan)
 
 
 def signed_in(principal: Optional[str] = Header(None, alias="X-MS-CLIENT-PRINCIPAL-NAME", max_length=256)):

@@ -129,6 +129,18 @@ def cost(run_id):
             "cost_usd": float(r["usd"]), "ai_latency_ms": r["ms"]}
 
 
+def fail_in_progress():
+    """On startup: runs still RUNNING lost their workspace (local disk) and are not resumed (spec "Storage and
+    logs"; the PDF asks S3 for no resume). Returns their ids."""
+    with connect() as c:
+        rows = c.execute("UPDATE s3_runs SET status = 'FAILED', reason = 'workspace lost on restart' "
+                         "WHERE status = 'RUNNING' RETURNING id").fetchall()
+    ids = [str(r["id"]) for r in rows]
+    for run_id in ids:
+        event(run_id, "run", "step", "failed", result="workspace lost on restart")
+    return ids
+
+
 def count_runs():
     with connect() as c:
         return c.execute("SELECT count(*) AS n FROM s3_runs").fetchone()["n"]

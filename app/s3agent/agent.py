@@ -1,16 +1,19 @@
 """The S3 agent: fixed steps (spec "Steps"; PDF S3 example flow).
 
-understand -> inspect -> plan -> code -> check -> review
-The AI picks tools only inside inspect and code, at most config.S3_MAX_TOOL_CALLS rounds per step.
+understand -> inspect -> plan -> code -> check -> (revise once -> check) -> review
+- understand says out of scope -> ESCALATED with a reason category; no tool runs, the workspace stays as copied.
+- check fails -> revise gets the failure output and one more code round -> check again; still failing ->
+  ESCALATED with the failing checks' output in the run (PDF S3 "revise once"; spec "Steps").
+- an infrastructure error -> FAILED with the reason.
+The AI picks tools only inside inspect, code and revise, at most config.S3_MAX_TOOL_CALLS rounds per step.
 Every AI call goes through the S1 gateway (app.ai.complete) and is recorded in s3_ai_calls.
-Ticket 02 = the straight path; ticket 04 adds revise-once, ESCALATED and FAILED routing.
 """
 import json
 import time
 import traceback
 import uuid
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel
@@ -22,9 +25,16 @@ SYSTEM = ("You are a careful coding agent working in a small Python repo (an F1 
           "Follow the repo's NOW.md and rules/HOUSE_RULES.md. Use only the tools given. Never invent data.")
 
 
+MAX_REVISIONS = 1      # PDF S3 example flow: "revise once"
+
+# Why a request is refused at understand (spec "Steps": vague, needs the network, outside the workspace).
+Category = Literal["", "criteria unclear", "needs network", "outside workspace"]
+
+
 class Understand(BaseModel):
     criteria: list[str]
     in_scope: bool
+    category: Category = ""
     reason: str
 
 
@@ -53,6 +63,9 @@ class S3State(TypedDict, total=False):
     data_limits: list
     plan: dict
     checks: dict
+    in_scope: bool
+    escalation: str
+    revisions: int
 
 
 def _stub(obj):
@@ -107,7 +120,11 @@ def understand(s):
     u = _ask(s, Understand, f"Request:\n{s['request']}\n\nTurn it into acceptance criteria and say whether it is "
                             "in scope for this repo.", stub.UNDERSTAND)
     store.update_run(s["run_id"], criteria=u.criteria)
-    return {"criteria": u.criteria, "_note": f"{len(u.criteria)} criteria, in scope: {u.in_scope}"}
+    out = {"criteria": u.criteria, "in_scope": u.in_scope,
+           "_note": f"{len(u.criteria)} criteria, in scope: {u.in_scope}"}
+    if not u.in_scope:
+        out["escalation"] = f"{u.category or 'out of scope'}: {u.reason}"
+    return out
 
 
 def inspect(s):
@@ -154,16 +171,51 @@ def review(s):
     return {"_note": "REVIEW_REQUESTED"}
 
 
+def _failed(checks):
+    return [k for k, v in checks.items() if not v["passed"]]
+
+
+def revise(s):
+    """One more code round, given the output of the checks that failed."""
+    failing = _failed(s["checks"])
+    report = "\n\n".join(f"== {k} FAILED ==\n{s['checks'][k].get('output', '')[-3000:]}" for k in failing)
+    note = _tool_loop(s, "revise", f"Request:\n{s['request']}\nPlan: {json.dumps(s['plan'])}\n\nThese checks "
+                                   f"failed:\n{report}\n\nFix the cause with edit_file / create_file. This is your "
+                                   "only revision. Stop when done.", stub.REVISE_TURNS)
+    return {"revisions": s.get("revisions", 0) + 1, "_note": note[:200] or "done"}
+
+
+def escalated(s):
+    """End state ESCALATED: the reason, plus the diff of anything tried, so nothing is hidden."""
+    reason = s.get("escalation") or (f"checks failing after {s.get('revisions', 0)} revision: "
+                                     + ", ".join(_failed(s["checks"])))
+    store.update_run(s["run_id"], status="ESCALATED", reason=reason[:500], diff=workspace.diff(Path(s["ws"])))
+    return {"_note": reason}
+
+
+def _after_understand(s):
+    return "inspect" if s["in_scope"] else "escalated"
+
+
+def _after_check(s):
+    if not _failed(s["checks"]):
+        return "review"
+    return "revise" if s.get("revisions", 0) < MAX_REVISIONS else "escalated"
+
+
 def build_graph():
     g = StateGraph(S3State)
-    names = ["understand", "inspect", "plan", "code", "check", "review"]
-    fns = [understand, inspect, plan, code, check, review]
-    for n, f in zip(names, fns):
-        g.add_node(n, _step(n, f))
-    g.add_edge(START, names[0])
-    for a, b in zip(names, names[1:]):
-        g.add_edge(a, b)
-    g.add_edge(names[-1], END)
+    for f in (understand, inspect, plan, code, check, revise, review, escalated):
+        g.add_node(f.__name__, _step(f.__name__, f))
+    g.add_edge(START, "understand")
+    g.add_conditional_edges("understand", _after_understand, ["inspect", "escalated"])
+    g.add_edge("inspect", "plan")
+    g.add_edge("plan", "code")
+    g.add_edge("code", "check")
+    g.add_conditional_edges("check", _after_check, ["review", "revise", "escalated"])
+    g.add_edge("revise", "check")
+    g.add_edge("review", END)
+    g.add_edge("escalated", END)
     return g.compile()
 
 

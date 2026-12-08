@@ -12,6 +12,7 @@ import uuid
 import httpx
 
 BASE_URL = os.environ.get("S3_BASE_URL", "http://localhost:8001")
+FAILED_OUTPUT_LINES = 15   # config, no source
 MAX_WAIT_SECONDS = 600     # config, no source: the spec's target is well inside 5 minutes
 
 
@@ -46,7 +47,10 @@ def _print_review(s):
             print(f"  - {r}")
     for name, c in (s.get("checks") or {}).items():
         print(f"\nCheck {name}: {'passed' if c.get('passed') else 'FAILED'}")
-        print("  " + _short(c.get("output", "").strip().splitlines()[-1] if c.get("output") else "", 200))
+        lines = (c.get("output") or "").strip().splitlines()
+        shown = lines[-FAILED_OUTPUT_LINES:] if not c.get("passed") else lines[-1:]   # failures shown, not hidden
+        for line in shown:
+            print("  " + line[:200])
     if s["diff"]:
         print("\nDiff:\n" + s["diff"])
     cost = s.get("cost", {})

@@ -7,7 +7,7 @@ the real model replaces them in ticket 06 through the same gateway and tool loop
 
 UNDERSTAND = {"criteria": ["raceline_video.py accepts --lift-compare REAL_CSV",
                            "the starter tests still pass"],
-              "in_scope": True, "reason": ""}
+              "in_scope": True, "category": "", "reason": ""}
 
 INSPECT_TURNS = [[("read_file", {"path": "NOW.md", "start": 1, "end": 60})]]
 INSPECT = {"findings": ["renderer options are defined in main() with argparse"],
@@ -25,6 +25,8 @@ CODE_TURNS = [
                     "new": _TAGLINE + '    ap.add_argument("--lift-compare", default=None, '
                                       'help="Real lap CSV for the lift / gear comparison")\n'})],
 ]
+
+REVISE_TURNS = []        # the happy path never revises; tests swap in a script
 
 REVIEW = {"summary": "Added the --lift-compare option to the renderer (stub run).",
           "risks": ["sim has no gear data (gear column always 0); gears can only come from the real lap"]}
