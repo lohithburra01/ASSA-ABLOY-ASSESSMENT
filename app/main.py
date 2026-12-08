@@ -119,7 +119,10 @@ def staff_queue(_=Depends(staff_reader)):
              "row": r["outcome_row"], "source": r["outcome_source"],
              "credit_nzd": float(r["verified_amount"]) if r["verified_amount"] is not None else None,
              "waiting_since": r["created_at"].isoformat(),
-             "review_deadline": r["review_deadline"].isoformat() if r["review_deadline"] else None}
+             "review_deadline": r["review_deadline"].isoformat() if r["review_deadline"] else None,
+             "earlier_claims": [{"sgr_number": e["sgr_number"], "state": e["state"], "date": e["created_at"].isoformat(),
+                                 "credit_nzd": float(e["amount"]) if e["amount"] is not None else None}
+                                for e in db.earlier_claims(str(r["id"]))]}
             for r in db.waiting_runs()]
 
 

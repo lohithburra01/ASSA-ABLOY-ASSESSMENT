@@ -60,7 +60,9 @@ def test_every_end_state_gets_a_reply(monkeypatch):
     worker.expire_reviews()
     ends["EXPIRED"] = expired
     monkeypatch.setattr(config, "CREDIT_DOWN_TIMES", -1)
-    ends["FAILED"] = submit(client, {**CASE1, "message": CASE1["message"] + " "}, "k-f")
+    # C2, not C1 again: a second C1 claim on the same closers now goes to staff (row 14, trust ticket 02)
+    ends["FAILED"] = submit(client, {"customer_id": "C2", "message": "The four CY110 cylinders we ordered last week, "
+                                     "we don't need them anymore, the job got cancelled."}, "k-f")
 
     for state, run_id in ends.items():
         s = status(client, run_id)

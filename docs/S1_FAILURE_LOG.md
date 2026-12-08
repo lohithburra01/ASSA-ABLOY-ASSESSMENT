@@ -176,12 +176,12 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Fix:** `export MSYS_NO_PATHCONV=1` (Git Bash's switch to leave arguments alone) and built-in role ids instead of names (ids checked with `az role definition list`, 2026-12-08). For ad-hoc queries with spaces, call the CLI's own Python (`CLI2/python.exe -IBm azure.cli ...`), which skips `az.cmd`.
 - **Proof:** run 3 completed 10/10; live claim 734aa364 REFUNDED; its 13 events found in App Insights by run id (ticket 18).
 
-## B13. The same goods can be credited again and again (found live on Azure, 2026-12-08 test run) — OPEN
+## B13. The same goods can be credited again and again (found live on Azure, 2026-12-08 test run) — FIXED
 - **What happened:** C2 sent the same "four CY110 cylinders" claim twice: credited $273 twice (SGR-000002, SGR-000007). C1 credited twice (SGR-000001, -000004). C8's panic bolt, already credited $1,478 (SGR-000006), went to staff again offering "Credit NZD 1478.00" with no warning; staff credit gave SGR-000008. C9's padlocks (already SGR-000005) were offered again too.
 - **Why it happened:** rule row 3 "already credited" reads `invoices.credited`, a flag set only in the seed data; issuing an SGR never sets it or checks earlier SGRs for that invoice line. Idempotency-Key only stops the same submission being sent twice, not a new claim for the same goods.
 - **How it was found:** Chrome run of 5 scenarios on the Azure app (the 12 demo claims were already there).
 - **Fix (trust ticket 01, 2026-12-08):** each claim records its invoice lines (`claim_lines`); row 3 now means "already credited in full" and counts real payments; the credit step re-checks under a per-invoice row lock (`SELECT ... FOR UPDATE`) before paying.
-- **Proof:** `tests/test_api_double_credit.py`: C2 sent twice -> second REJECTED row 3, one payment ($273); C8 credited by staff twice -> second REJECTED row 3 at credit time, one payment ($1,478); two C2 claims at once -> one payment (red without the lock). Still open: a repeat for part of a line (C1, 1 of 2) is approved again; ticket 02 sends it to staff (row 14).
+- **Proof:** `tests/test_api_double_credit.py`: C2 sent twice -> second REJECTED row 3, one payment ($273); C8 credited by staff twice -> second REJECTED row 3 at credit time, one payment ($1,478); two C2 claims at once -> one payment (red without the lock). A repeat for part of a line (C1, 1 of 2) now goes to staff with the earlier SGR on the card (new row 14, trust ticket 02; `test_claim_for_the_2nd_of_2_units_...`). Both parts fixed.
 
 ## B14. Staff decision buttons stay clickable after a decision (found live, 2026-12-08) — OPEN
 - **What happened:** after clicking Credit, the card showed "Decided: credit" but all three buttons stayed active for several seconds until the queue refreshed.

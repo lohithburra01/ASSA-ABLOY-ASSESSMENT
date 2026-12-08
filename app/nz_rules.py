@@ -71,6 +71,7 @@ class Facts(BaseModel):
     lines_found: bool
     quantities_ok: bool          # each quantity claimed <= quantity invoiced
     already_credited: bool       # credited before + claimed > invoiced, on some line (row 3, B13)
+    earlier_claim: bool = False  # another live claim on these lines: waiting, crediting, credited, repair/replace (row 14)
     ordered_at: Optional[datetime]  # date of purchase (warranty) and of the order (R9); None if no invoice
     delivered_at: Optional[datetime]
     brand: str = ""              # empty when the invoice or line wasn't found (row 2 stops first)
@@ -104,6 +105,8 @@ def decide(p: Proposal, f: Facts, *, now: datetime, limit: float, restock_fee: f
         return out(2, "review", "facts don't check out", "AWS")
     if f.already_credited:
         return out(3, "reject", "already credited in full", "PDF S1.8")
+    if f.earlier_claim:   # row ids are not the checking order: 14 is checked right after 3
+        return out(14, "review", "earlier claim on these goods: staff check", "config, no source")
     if p.claim_type == "missing":
         return out(4, "review", "missing goods: investigate", "AWS; R3")
     if p.claim_type == "warranty_fault":

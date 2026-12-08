@@ -52,6 +52,10 @@ WARRANTY = dict(claim_type="warranty_fault", failed_part="mechanical")
     (dict(claim_type="damaged_or_incorrect"), dict(delivered_at=None), 2, "review", "AWS"),
     # 3: already credited -> reject
     ({}, dict(already_credited=True), 3, "reject", "S1.8"),
+    # 14: an earlier claim on these goods (not fully credited) -> human; checked right after row 3
+    ({}, dict(earlier_claim=True), 14, "review", "config, no source"),
+    ({}, dict(earlier_claim=True, already_credited=True), 3, "reject", "S1.8"),
+    (dict(claim_type="missing"), dict(earlier_claim=True, delivered_at=None), 14, "review", "config, no source"),
     # 4: missing goods -> human
     (dict(claim_type="missing"), dict(delivered_at=None), 4, "review", "R3"),
     # 5: battery -> reject

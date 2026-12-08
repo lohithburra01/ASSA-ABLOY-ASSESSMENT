@@ -250,6 +250,25 @@ def get_run(run_id):
     return run, history
 
 
+EARLIER = ("AWAITING_REVIEW", "REFUNDING", "REFUNDED", "CLOSED_REPAIR_REPLACE")   # rejected/failed/expired don't count
+
+
+def _earlier_claims(c, lines, run_id):
+    """Other claims on any of these invoice lines that are still live or were paid / repaired (row 14)."""
+    return c.execute("SELECT DISTINCT r.id, r.sgr_number, COALESCE(r.outcome_amount, r.verified_amount) AS amount, "
+                     "r.created_at, r.state FROM runs r JOIN claim_lines cl ON cl.run_id = r.id "
+                     "WHERE cl.line_id = ANY(%s) AND r.id IS DISTINCT FROM %s AND r.state = ANY(%s) "
+                     "ORDER BY r.created_at", (list(lines), run_id, list(EARLIER))).fetchall()
+
+
+def earlier_claims(run_id):
+    """For the staff queue: earlier claims on the lines this claim covers."""
+    with connect() as c:
+        lines = [r["line_id"] for r in c.execute("SELECT line_id FROM claim_lines WHERE run_id = %s",
+                                                 (run_id,)).fetchall()]
+        return _earlier_claims(c, lines, run_id) if lines else []
+
+
 def _over_credited(c, inv, lines_by_id, claimed, run_id=None):
     """Row 3 (PDF S1.8): for some claimed line, quantity already credited + quantity claimed > quantity invoiced.
 
@@ -285,12 +304,14 @@ def verified_facts(customer_id, invoice_id, lines, run_id=None):
         for l in lines:
             claimed[l["line_id"]] = claimed.get(l["line_id"], 0) + l["quantity"]
         over = found and _over_credited(c, inv, by_id, claimed, run_id)
+        earlier = found and bool(_earlier_claims(c, claimed, run_id))
     first = rows[0] if rows else {}
     return dict(
         invoice_found=inv is not None,
         lines_found=found,
         quantities_ok=found and all(q <= by_id[line]["quantity"] for line, q in claimed.items()),
         already_credited=over,
+        earlier_claim=earlier,
         ordered_at=inv and inv["ordered_at"],
         delivered_at=inv and inv["delivered_at"],
         brand=first.get("brand", ""),

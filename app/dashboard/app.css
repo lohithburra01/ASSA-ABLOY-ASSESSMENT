@@ -54,3 +54,4 @@ pre { white-space:pre-wrap; word-break:break-word; margin:0; }
 .mine { border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin-bottom:8px; }
 .mine.new { border-color:var(--blue); }
 #staff-queue { max-height:330px; overflow-y:auto; }
+.earlier { background:#fff8c5; color:var(--warn); padding:4px 8px; border-radius:4px; margin:4px 0; }

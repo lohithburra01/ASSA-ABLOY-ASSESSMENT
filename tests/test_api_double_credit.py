@@ -105,3 +105,34 @@ def test_two_simultaneous_claims_for_the_same_goods_pay_exactly_once(monkeypatch
     states = sorted((status(client, r)["state"], status(client, r)["outcome"]["row"]) for r in ids.values())
     assert states == [("REFUNDED", 13), ("REJECTED", 3)]
     assert all_payments(*ids.values()) == [273.0]
+
+
+CASE1 = {"customer_id": "C1",
+         "message": "Invoice 5001: one of the two DC200 closers arrived with a cracked arm. Please send an SGR."}
+
+
+def test_claim_for_the_2nd_of_2_units_after_the_1st_was_credited_goes_to_staff_row_14_with_the_earlier_sgr():
+    client = TestClient(app)
+    first = submit(client, CASE1, "k-c1-1")       # answer-key case 1: 1 of 2 closers, $265, automatic
+    assert status(client, first)["state"] == "REFUNDED"
+
+    second = submit(client, CASE1, "k-c1-2")      # the other closer: a duplicate, or a genuine 2nd fault?
+    s = status(client, second)
+    assert s["state"] == "AWAITING_REVIEW"
+    assert s["outcome"]["row"] == 14
+    assert all_payments(first, second) == [265.0]  # nothing paid automatically
+
+    card = next(q for q in client.get("/staff/queue").json() if q["run_id"] == second)
+    assert card["row"] == 14
+    assert [(e["sgr_number"], e["credit_nzd"], e["state"]) for e in card["earlier_claims"]] == \
+        [("SGR-000001", 265.0, "REFUNDED")]
+    assert card["earlier_claims"][0]["date"][:10] == status(client, first)["history"][0]["time"][:10]
+
+
+def test_rejected_claims_do_not_count_as_earlier_claims():
+    client = TestClient(app)
+    c3 = {"customer_id": "C3", "message": "Please take back the 002 deadlatch on invoice 5002, the client chose a different lock."}
+    first = submit(client, c3, "k-c3-1")          # answer-key case 3: rejected (change of mind > 14 days)
+    assert status(client, first)["state"] == "REJECTED"
+    second = submit(client, c3, "k-c3-2")
+    assert status(client, second)["outcome"]["row"] != 14

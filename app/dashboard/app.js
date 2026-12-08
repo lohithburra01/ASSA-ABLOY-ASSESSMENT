@@ -120,6 +120,9 @@ function queueItem(q) {
        el("span", { class: "mute" }, `  ·  sent here by rule row ${q.row} (${q.source || "no source"})`)),
     el("p", {}, "Message: ", q.message),
     el("p", { class: "mute" }, "AI summary: ", q.ai_summary || "(none)"),
+    ...(q.earlier_claims || []).map((e) => el("p", { class: "earlier" }, "Earlier claim on these goods: ",
+       [e.sgr_number || "no SGR yet", e.credit_nzd != null ? `NZD ${e.credit_nzd.toFixed(2)}` : null,
+        e.date.slice(0, 10), e.state].filter(Boolean).join(" · "))),
     el("div", { class: "row" },
        q.credit_nzd ? el("button", { onclick: decide("credit") }, `Credit NZD ${q.credit_nzd.toFixed(2)}`)
                     : el("span", { class: "mute", title: "The code verified no invoice amount, so no credit can be issued" }, "No verified amount: "),
