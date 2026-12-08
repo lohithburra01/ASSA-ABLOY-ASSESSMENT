@@ -4,8 +4,14 @@ The cheap model writes the wording; it may NOT write any number. Everything with
 SGR number, invoice, product code, rule quote) is a {placeholder} that code fills from the database.
 Checked by code: a digit outside a placeholder, an unknown placeholder, or a missing required one ->
 one retry with the error -> code's own template. AI down -> the template. The customer always hears back.
+
+Rejections (by code or by staff) are written by code's template only, no AI call: two AI failures (F5, F9)
+were invented reasons in rejection replies. Every reply ends with one fixed sign-off added by code, and
+control characters are removed before a reply is saved (F9; OWASP Top 10 for LLM Applications,
+"Improper Output Handling").
 """
 import re
+import unicodedata
 
 from app import ai, db
 
@@ -29,14 +35,19 @@ BASIC = {"customer", "product", "invoice"}
 ALLOWED = {"REFUNDED": BASIC | {"sgr_number", "credit"}, "REJECTED": BASIC | {"rule_quote"},
            "CLOSED_REPAIR_REPLACE": BASIC, "EXPIRED": BASIC, "FAILED": {"customer"}, "REJECTED_INVALID": set()}
 REQUIRED = {"REFUNDED": {"sgr_number", "credit"}, "REJECTED": {"rule_quote"}}
+CODE_ONLY = {"REJECTED"}             # end states whose reply is never written by the AI (F5, F9)
+
+# ASSA ABLOY NZ returns policy R3 names who customers contact; the sign-off wording is config, no source.
+CONTACT = "If you have questions, please contact your Sales Representative or our Customer Service team."
+SIGN_OFF = "Kind regards,\nASSA ABLOY New Zealand"
 
 # Code's own reply per end state: the fallback, and the stand-in AI's answer in stub mode.
 TEMPLATES = {
     "REFUNDED": "Hello {customer}, your claim for {product} on invoice {invoice} is approved. Your SGR number "
                 "is {sgr_number} and a credit of {credit} has been raised. Please return the goods in their "
                 "original condition and quote the SGR number.",
-    "REJECTED": "Hello {customer}, we're sorry, we can't accept your claim for {product} on invoice {invoice}. "
-                "{rule_quote}",
+    "REJECTED": "Hello {customer}, thank you for your claim for {product} on invoice {invoice}. We're sorry, "
+                "we can't accept it. {rule_quote} " + CONTACT,
     "CLOSED_REPAIR_REPLACE": "Hello {customer}, our team has reviewed your warranty claim for {product} on "
                              "invoice {invoice}. We will repair or replace the product and will contact you "
                              "with the next steps.",
@@ -72,7 +83,8 @@ If {{rule_quote}} is allowed, it is a complete sentence: put it on its own, neve
 For a rejection, {{rule_quote}} IS the reason: do not state any other reason or policy of your own
 (failure F5: "we cannot accept change-of-mind returns" was invented; those are accepted within the time limit).
 Describe the claim as the kind given in the situation (e.g. don't call a change-of-mind return a warranty claim).
-Do not promise anything that isn't in the situation. Reply with the text only."""
+Do not promise anything that isn't in the situation. Do not end with a sign-off (no "regards", no
+company name at the end): code adds it. Reply with the text only."""
 
 
 def check(text: str, state: str):
@@ -110,6 +122,14 @@ def values(run, history) -> dict:
     }
 
 
+def clean(text: str) -> str:
+    """No control characters (Unicode Cc) except newline; no sign-off of the AI's own (code adds one).
+    Only a sign-off in the last two lines is cut ("Best regards,\\nASSA ABLOY New Zealand"), never
+    "with regards to" in the middle of the text."""
+    text = "".join(ch for ch in text if ch == "\n" or unicodedata.category(ch) != "Cc")
+    return re.sub(r"\n\s*(kind |best |warm |warmest )?regards\b[^\n]*(\n[^\n]*)?\s*\Z", "", text, flags=re.I)
+
+
 def fill(text: str, vals: dict) -> str:
     return re.sub(r"\{(\w+)\}", lambda m: vals.get(m.group(1), m.group(0)), text)
 
@@ -125,8 +145,9 @@ def write(run_id: str) -> str:
                 {"role": "user", "content": f"Kind of claim: {kind}. Situation: {MEANING[state]}."}]
     text, by, refused = template, "template", []
     try:
-        for attempt in range(2):                       # first try + one retry
-            draft = ai.complete(run_id, "reply", messages, mock_response=template).choices[0].message.content or ""
+        for attempt in range(0 if state in CODE_ONLY else 2):     # first try + one retry; none for rejections
+            draft = clean(ai.complete(run_id, "reply", messages, mock_response=template).choices[0].message.content
+                          or "")
             problem = check(draft, state)
             if problem is None:
                 text, by = draft, "AI"
@@ -136,8 +157,11 @@ def write(run_id: str) -> str:
                          {"role": "user", "content": f"Not usable: {problem}. Write it again."}]
     except ai.AIUnavailable:
         refused.append("AI unavailable")               # the template still goes out
-    reply = re.sub(r"\.\.(\s|$)", r".", fill(text, values(run, history))).strip()   # "warranty.." -> "warranty."
+    reply = re.sub(r"\.\.(\s|$)", r".\1", fill(text, values(run, history))).strip()   # "warranty.." -> "warranty."
+    reply = f"{clean(reply)}\n\n{SIGN_OFF}"     # F9: a control char once came from this line's own regex
     db.save_reply(run_id, reply)
     why = f" (AI drafts refused: {'; '.join(refused)})" if by == "template" and refused else ""
+    if state in CODE_ONLY:
+        by, why = "code", " (rejections are never written by the AI)"
     db.record_step(run_id, "reply", f"reply written by {by}{why}")
     return reply

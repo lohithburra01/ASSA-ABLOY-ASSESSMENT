@@ -30,3 +30,6 @@ REVISE_TURNS = []        # the happy path never revises; tests swap in a script
 
 REVIEW = {"summary": "Added the --lift-compare option to the renderer (stub run).",
           "risks": ["sim has no gear data (gear column always 0); gears can only come from the real lap"]}
+
+WRAP_UP = {"now_entry": "Renderer has a `--lift-compare REAL_CSV` option (stub run). The sim has no gears; "
+                        "gears come from the real lap only."}

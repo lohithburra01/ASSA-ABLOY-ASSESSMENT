@@ -1,9 +1,12 @@
 """S3 CLI (spec "CLI"): `python -m s3 "<request>"` or `python -m s3 @request.md`.
 
 Posts the request to the S3 API, prints each step and tool call as it happens, then the review block.
-Base URL: env S3_BASE_URL (default: the local server on port 8001).
+On REVIEW_REQUESTED it saves and opens the preview frame and asks `accept? y/n`; `show <run-id>` reprints a run.
+Base URL: env S3_BASE_URL (default: the local server on port 8001). Local mode sends the OS user as `Reviewer`;
+on Azure the server takes the reviewer from Microsoft sign-in instead.
 """
 import argparse
+import getpass
 import os
 import sys
 import time
@@ -53,6 +56,10 @@ def _print_review(s):
             print("  " + line[:200])
     if s["diff"]:
         print("\nDiff:\n" + s["diff"])
+    if s.get("reviewer"):
+        print(f"\nReviewer: {s['reviewer']}")
+    if s.get("branch"):
+        print(f"Committed on branch {s['branch']}")
     cost = s.get("cost", {})
     print(f"AI: {cost.get('ai_calls', 0)} calls, {cost.get('prompt_tokens', 0)}+{cost.get('completion_tokens', 0)} "
           f"tokens, ${cost.get('cost_usd', 0):.4f}")
@@ -71,7 +78,37 @@ def follow(client, run_id, poll_seconds=1.0):
         time.sleep(poll_seconds)
 
 
-def main(argv=None, client=None, poll_seconds=1.0):
+def _open(path):
+    if hasattr(os, "startfile"):
+        os.startfile(path)            # Windows: the default image viewer
+    else:
+        import webbrowser
+        webbrowser.open(f"file://{os.path.abspath(path)}")
+
+
+def review(client, s, ask, open_file):
+    """Save + open the frame, ask accept y/n, send the decision. Returns the run's status afterwards."""
+    run_id = s["run_id"]
+    if s.get("has_frame"):
+        path = f"s3_preview_{run_id}.png"
+        with open(path, "wb") as f:
+            f.write(client.get(f"/code-changes/{run_id}/frame.png").raise_for_status().content)
+        print(f"\nPreview frame: {path}")
+        open_file(path)
+    answer = ""
+    while answer not in ("y", "n"):
+        answer = ask("accept? y/n ").strip().lower()
+    r = client.post(f"/code-changes/{run_id}/review", json={"decision": "accept" if answer == "y" else "reject"},
+                    headers={"Reviewer": getpass.getuser()}).raise_for_status().json()
+    print(f"=== {r['status']} ===")
+    if r.get("branch"):
+        print(f"Committed on branch {r['branch']}")
+    if r.get("reason"):
+        print(f"Reason: {r['reason']}")
+    return r["status"]
+
+
+def main(argv=None, client=None, poll_seconds=1.0, ask=input, open_file=_open):
     p = argparse.ArgumentParser(prog="python -m s3", description="Ask the S3 code agent for a change.")
     p.add_argument("request", nargs="+", help='the request text, @file.md, or "show <run-id>"')
     a = p.parse_args(argv)
@@ -90,7 +127,8 @@ def main(argv=None, client=None, poll_seconds=1.0):
         print(f"run {run_id}")
         s = follow(client, run_id, poll_seconds)
     _print_review(s)
-    return 0 if s["status"] == "REVIEW_REQUESTED" else 1
+    status = review(client, s, ask, open_file) if s["status"] == "REVIEW_REQUESTED" else s["status"]
+    return 0 if status in ("ACCEPTED", "REJECTED") else 1
 
 
 if __name__ == "__main__":

@@ -100,11 +100,12 @@ def test_every_step_and_tool_call_is_a_json_log_line_with_the_run_id():
     assert len(mine) == len(store.events(run_id))
 
 
-def test_cli_prints_each_step_and_the_review_block(capsys):
+def test_cli_prints_each_step_and_the_review_block(capsys, tmp_path, monkeypatch):
     from s3 import __main__ as cli
-    code = cli.main([REQUEST], client=TestClient(app), poll_seconds=0)
+    monkeypatch.chdir(tmp_path)          # the CLI saves the preview frame in the current folder
+    code = cli.main([REQUEST], client=TestClient(app), poll_seconds=0, ask=lambda _: "n", open_file=lambda p: None)
     out = capsys.readouterr().out
-    assert code == 0
+    assert code == 0             # reviewed (rejected) = a normal end
     for step in ("understand", "inspect", "plan", "code", "check", "review"):
         assert f"[{step}]" in out
     assert "REVIEW_REQUESTED" in out and "Criteria" in out and "--lift-compare" in out

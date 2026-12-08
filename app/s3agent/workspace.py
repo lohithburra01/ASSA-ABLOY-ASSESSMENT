@@ -51,3 +51,11 @@ def diff(ws) -> str:
     """Everything the run changed since the initial copy, new files included."""
     _git(ws, "add", "-A", "--intent-to-add")
     return _git(ws, "diff")
+
+
+def commit_on_branch(ws, branch, message) -> str:
+    """Wrap-up: everything the run changed becomes one commit on a new branch. Returns the commit id."""
+    _git(ws, "checkout", "-q", "-b", branch)
+    _git(ws, "add", "-A")
+    _git(ws, "commit", "-q", "-m", message)
+    return _git(ws, "rev-parse", "HEAD").strip()

@@ -191,10 +191,15 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **What happened:** for staff-decided claims (credit, repair/replace, reject) the reply box stays empty in the claim workflow, while the customer portal shows the reply. The panel is not refreshed after the resume finishes.
 - **Fix:** open.
 
-## F9. AI reply adds its own reason and a hidden control character on a staff rejection (found live, 2026-12-08) — OPEN
+## F9. AI reply adds its own reason and a hidden control character on a staff rejection (found live, 2026-12-08) — FIXED
 - **What happened:** an older C7 staff-rejected reply says "it does not meet our warranty criteria" (no such reason was given; the prompt forbids other reasons) and contains character U+0001 after "accept it." (shows as a box).
-- **Fix:** open.
+- **Why it happened:** two causes. (1) The AI wrote rejection replies, and the prompt rule alone didn't stop an invented reason. (2) The box was **our own code**, not the AI: the clean-up regex in `app/replies.py` that turns "warranty.." into "warranty." had the replacement `r"."` instead of `r"."`. It was written through a script where `` in a normal Python string became character U+0001, so every reply with a ".." got a hidden U+0001 after the full stop. (The same slip happened again while building this fix and was caught by a scan for control characters.)
+- **How it was found:** live Chrome run on Azure; cause (2) found while building trust ticket 03, by printing the line with `cat -A`.
+- **Fix (trust ticket 03, 2026-12-09):** rejections (code or staff) are written by code's template only, no AI call; the regex now uses ``; before any reply is saved, code removes control characters (Unicode Cc except newline) (OWASP Top 10 for LLM Applications, "Improper Output Handling").
+- **Proof:** `tests/test_api_rejection_replies.py`: code rejection (C3) and staff rejection (C7) make no reply AI call and say only the rule / "Our team reviewed your claim and was not able to accept it."; an AI reply containing U+0001 and U+0007 is saved without them.
 
-## F10. Rejection replies end abruptly (found live, 2026-12-08) — OPEN
+## F10. Rejection replies end abruptly (found live, 2026-12-08) — FIXED
 - **What happened:** C3's reply stops after the rule quote; C9's staff-rejected reply is "we cannot accept your claim for missing goods. Our team reviewed your claim and was not able to accept it." No sign-off, no next step, no way to ask questions. Approved replies do have "Best regards, ASSA ABLOY New Zealand".
-- **Fix:** open.
+- **Why it happened:** the reply template and prompt had no closing line; only the AI sometimes added one.
+- **Fix (trust ticket 03, 2026-12-09):** the rejection template thanks the customer and ends with the contact line "If you have questions, please contact your Sales Representative or our Customer Service team." (ASSA ABLOY NZ returns policy R3 wording). The AI prompt says not to write a sign-off; code adds "Kind regards, ASSA ABLOY New Zealand" to every reply once, and cuts a sign-off the AI wrote anyway (only in the last two lines).
+- **Proof:** `tests/test_api_rejection_replies.py`: replies for REFUNDED, REJECTED, REJECTED_INVALID, CLOSED_REPAIR_REPLACE and FAILED all end with the sign-off exactly once; an AI reply ending "Best regards, ASSA ABLOY New Zealand" isn't doubled.

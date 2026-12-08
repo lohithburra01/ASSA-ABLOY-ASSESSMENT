@@ -54,6 +54,10 @@ class Review(BaseModel):
     risks: list[str]
 
 
+class WrapUp(BaseModel):
+    now_entry: str
+
+
 class S3State(TypedDict, total=False):
     run_id: str
     request: str
@@ -167,7 +171,9 @@ def review(s):
     d = workspace.diff(Path(s["ws"]))
     rv = _ask(s, Review, f"Request:\n{s['request']}\nDiff:\n{d[:8000]}\nChecks: {json.dumps(s['checks'])[:3000]}\n"
                          f"Data limits: {s['data_limits']}\n\nSummarise the change and list the risks.", stub.REVIEW)
-    store.update_run(s["run_id"], diff=d, summary=rv.summary, risks=rv.risks, status="REVIEW_REQUESTED")
+    frame = Path(s["ws"]) / tools.PREVIEW_PNG
+    store.update_run(s["run_id"], diff=d, summary=rv.summary, risks=rv.risks, status="REVIEW_REQUESTED",
+                     frame_path=str(frame) if frame.is_file() else None)
     return {"_note": "REVIEW_REQUESTED"}
 
 
@@ -229,3 +235,37 @@ def run(run_id, request):
     except Exception as e:      # infrastructure error: the run ends FAILED with the reason, never silently
         store.event(run_id, "run", "step", "failed", result=traceback.format_exc()[-1500:])
         store.update_run(run_id, status="FAILED", reason=f"{type(e).__name__}: {e}"[:500])
+
+
+NOW_HEADING = "## Changes by the agent"
+
+
+def wrap_up(run_id, reviewer):
+    """After an accept (spec "Steps" wrap-up): the AI writes a NOW.md entry, code appends it and commits the run's
+    changes as one commit on branch s3/<run-id>. Any error -> FAILED with the reason, never silently."""
+    start = time.perf_counter()
+    r = store.get_run(run_id)
+    ws = workspace.path(run_id)
+    try:
+        if not (ws / ".git").is_dir():
+            raise LookupError("workspace lost before wrap-up")
+        s = {"run_id": run_id}
+        w = _ask(s, WrapUp, f"Request:\n{r['request']}\nSummary: {r['summary']}\nRisks: {r['risks']}\n"
+                            f"Diff:\n{(r['diff'] or '')[:6000]}\n\nWrite a short NOW.md entry for the next "
+                            "developer: what changed, how to use it, and any data limits. Plain text, no heading.",
+                 stub.WRAP_UP)
+        now = ws / "NOW.md"
+        text = now.read_text(encoding="utf-8").rstrip()
+        if NOW_HEADING not in text:
+            text += f"\n\n{NOW_HEADING}"
+        now.write_text(f"{text}\n\n### Run {run_id}\n{w.now_entry.strip()}\n", encoding="utf-8")
+        branch = f"s3/{run_id}"
+        title = (r["summary"] or r["request"]).strip().splitlines()[0][:72]
+        sha = workspace.commit_on_branch(ws, branch, f"{title}\n\nS3 run {run_id}\nReviewed-by: {reviewer}\n")
+        store.update_run(run_id, status="ACCEPTED", branch=branch)
+        store.event(run_id, "wrap_up", "step", "wrap_up", result=f"committed {sha[:10]} on {branch}",
+                    duration_ms=_ms(start))
+    except Exception as e:
+        reason = str(e) if isinstance(e, LookupError) else f"{type(e).__name__}: {e}"
+        store.event(run_id, "wrap_up", "step", "failed", result=traceback.format_exc()[-1500:])
+        store.update_run(run_id, status="FAILED", reason=reason[:500])

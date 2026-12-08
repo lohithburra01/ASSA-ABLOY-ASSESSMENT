@@ -141,6 +141,17 @@ def fail_in_progress():
     return ids
 
 
+def claim_review(run_id, decision, reviewer):
+    """Record the review decision once. Only a REVIEW_REQUESTED run can be reviewed: the conditional UPDATE lets
+    exactly one of two concurrent reviews through. Accept -> RUNNING until wrap-up ends it; reject -> REJECTED.
+    Returns True if this call got the run."""
+    status = "RUNNING" if decision == "accept" else "REJECTED"
+    with connect() as c:
+        row = c.execute("UPDATE s3_runs SET status = %s, reviewer = %s WHERE id = %s AND status = 'REVIEW_REQUESTED' "
+                        "RETURNING id", (status, reviewer, run_id)).fetchone()
+    return row is not None
+
+
 def count_runs():
     with connect() as c:
         return c.execute("SELECT count(*) AS n FROM s3_runs").fetchone()["n"]
