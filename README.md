@@ -25,7 +25,7 @@
 | `app/main.py` | FastAPI: submit a claim, staff decision, status, dashboard endpoints |
 | `app/workflow.py` | LangGraph graph: validate → investigate → decide → review → credit → reply, saved in Postgres after every step |
 | `app/investigator.py` | The AI step: 2 tools (`find_invoices`, `get_invoice`), strict JSON output, tool-call + token budgets |
-| `app/nz_rules.py` | The rule table (13 rows + brand warranty table), each row with its source |
+| `app/nz_rules.py` | The rule table (14 rows + brand warranty table), each row with its source |
 | `app/db.py` | Postgres: claims, steps, AI calls, credits; re-checks every AI fact against the invoice |
 | `app/ai.py` | The one door to every model: LiteLLM, retries, tokens, latency, cost per call |
 | `app/credit_service.py` | Stand-in credit system with retries + backoff, idempotent per run |
@@ -34,7 +34,7 @@
 | `app/worker.py` | Background thread: resumes unfinished claims, expires reviews after 48 h |
 | `evals/` | Eval runner, held-out set, judge model + rubric, cost comparison |
 | `infra/` | `deploy.sh` (whole Azure environment from nothing; rerun = redeploy), `teardown.sh` |
-| `tests/` | 132 deterministic tests (stand-in AI, real Postgres) |
+| `tests/` | Deterministic tests (stand-in AI, real Postgres) |
 
 ## Prerequisites
 - Python 3.10, Docker Desktop (for local Postgres 16).
@@ -54,7 +54,7 @@ Send a claim on `/docs`: `POST /refund-requests` with header `Idempotency-Key` (
 
 ## Tests
 ```bash
-python -m pytest -q      # 132 tests; needs the Docker Postgres; always uses the stand-in AI (tests/conftest.py)
+python -m pytest -q      # needs the Docker Postgres; always uses the stand-in AI (tests/conftest.py)
 ```
 CI (`.github/workflows/tests.yml`) runs the same suite on every push against a Postgres 16 service container.
 

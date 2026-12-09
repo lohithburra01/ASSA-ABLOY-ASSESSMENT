@@ -1,8 +1,8 @@
 # S1 failure log: mistakes found while building, and how they were fixed
 
 For the interview (PDF E7: "at least three failed or challenging cases"). Two kinds:
-- **Part A, AI mistakes:** what the real model did wrong (F1–F7).
-- **Part B, build gaps:** holes in our own code, found by tests, live checks or the judge before they could hurt (B1–B7).
+- **Part A, AI mistakes:** what the real model did wrong (F1–F10; F8–F10 are listed after Part B).
+- **Part B, build gaps:** holes in our own code, found by tests, live checks or the judge before they could hurt (B1–B17).
 
 How to tell each one: **what happened → why it matters → how it was found → the fix → the proof.**
 

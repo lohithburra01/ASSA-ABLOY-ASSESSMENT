@@ -10,7 +10,7 @@ Final result: [`eval/after_trust_real.md`](eval/after_trust_real.md). Answer key
 
 **One line:** every case comes from ASSA ABLOY NZ's own published returns and warranty rules, or from a failure the brief names. Nothing is random.
 
-- **Source of the cases.** ASSA ABLOY NZ's returns (SGR) page, terms of sale and brand warranties, listed in [`S1_ASSA_RETURNS_SOURCES.md`](S1_ASSA_RETURNS_SOURCES.md). Those rules became a 13-row rule table (`app/nz_rules.py`). Each AI case hits one row. Example: case 3, change of mind after about 22 days, is rejected because rule R9 allows 14 days ([`S1_TEST_CASES.md`](S1_TEST_CASES.md)).
+- **Source of the cases.** ASSA ABLOY NZ's returns (SGR) page, terms of sale and brand warranties, listed in [`S1_ASSA_RETURNS_SOURCES.md`](S1_ASSA_RETURNS_SOURCES.md). Those rules became a 14-row rule table (`app/nz_rules.py`). Each AI case hits one row. Example: case 3, change of mind after about 22 days, is rejected because rule R9 allows 14 days ([`S1_TEST_CASES.md`](S1_TEST_CASES.md)).
 - **Three rows are covered by unit tests, not cases:** row 5 (battery, X1), row 8 (damage reported after 30 days, R3), row 10 (clearance, R2) ([`S1_TEST_CASES.md`](S1_TEST_CASES.md)).
 - **Data is synthetic.** Customers, invoices and prices are made up. Products, brands and warranty periods are real ([`S1_TEST_CASES.md`](S1_TEST_CASES.md), "Sample data").
 
