@@ -55,11 +55,17 @@ AI_MODE = os.environ.get("AI_MODE", "stub")
 # complex coding tasks, GPT-6.1 Sol and GPT-6 Astra remain the better choice". $2/$10 per M on OpenRouter
 # (2026-12-09); Astra is $8-10/$40-50. gpt-4o and gpt-4.1, tried first, ran out of tool calls (S3_FAILURE_LOG F3).
 S3_MODEL = os.environ.get("S3_MODEL", "openrouter/openai/gpt-6.1-sol")
+# S3 eval grader (evals/s3_judge.py): another model family than the agent ("evaluate with a different model",
+# https://platform.claude.com/docs/en/test-and-evaluate/develop-tests) and a capable one ("Use the most capable
+# model to grade if you can", https://developers.openai.com/api/docs/guides/evaluation-best-practices).
+S3_JUDGE_MODEL = os.environ.get("S3_JUDGE_MODEL", "openrouter/anthropic/claude-opus-5.5")
 MODEL_SETS = {
     "baseline": {"investigate": "openrouter/openai/gpt-4o", "reply": "openrouter/openai/gpt-4o",
-                 "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL},
+                 "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL,
+                 "s3_judge": S3_JUDGE_MODEL},
     "optimized": {"investigate": "openrouter/openai/gpt-4o-mini", "reply": "openrouter/openai/gpt-4o-mini",
-                  "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL},
+                  "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL,
+                 "s3_judge": S3_JUDGE_MODEL},
 }
 MODEL_SET = os.environ.get("MODEL_SET", "optimized")
 MODELS = dict(MODEL_SETS[MODEL_SET])
@@ -71,6 +77,7 @@ MODEL_PRICES = {
     "openrouter/openai/gpt-4.1": (2.00e-6, 8.00e-6),
     "openrouter/openai/gpt-6.1-terra": (1.00e-6, 5.00e-6),
     "openrouter/openai/gpt-6.1-sol": (2.00e-6, 10.00e-6),
+    "openrouter/anthropic/claude-opus-5.5": (4.00e-6, 20.00e-6),     # same list, 2026-12-09
 }
 AI_ATTEMPTS = 3            # AWS Builders' Library: retry with backoff + jitter
 # Investigator budgets (spec story 32; IBM harness video): stop a runaway loop, then abstain -> human.

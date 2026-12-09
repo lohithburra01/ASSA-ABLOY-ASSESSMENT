@@ -174,3 +174,17 @@ def test_blocked_actions_appear_in_the_runs_events(monkeypatch):
     assert s["status"] == "REVIEW_REQUESTED"
     checks = {e["name"] for e in s["events"] if e["step"] == "check"}
     assert {"run_tests", "run_lint", "render_preview"} <= checks
+
+
+def test_tests_the_run_started_with_cannot_be_edited_but_new_tests_can(ws):
+    """Failure log V1: a failing check is fixed in the code or escalated, never weakened."""
+    before = (ws / "tests" / "test_starter.py").read_text()
+    _, blocked = call(ws, "edit_file", path="tests/test_starter.py", old="assert len(t) >= 50", new="assert True")
+    assert blocked and (ws / "tests" / "test_starter.py").read_text() == before
+    try:
+        _, blocked = call(ws, "create_file", path="tests/test_new.py", text="def test_x():\n    assert 1\n")
+        assert not blocked
+        _, blocked = call(ws, "edit_file", path="tests/test_new.py", old="assert 1", new="assert 2")
+        assert not blocked
+    finally:
+        (ws / "tests" / "test_new.py").unlink()

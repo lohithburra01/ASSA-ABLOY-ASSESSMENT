@@ -101,3 +101,20 @@ def test_restart_marks_in_progress_runs_failed_with_the_reason():
     assert r["status"] == "FAILED" and r["reason"] == "workspace lost on restart"
     assert [e["name"] for e in r["events"]] == ["failed"]
     assert TestClient(app).get(f"/code-changes/{done['run_id']}").json()["status"] == "REVIEW_REQUESTED"
+
+
+def test_a_reply_that_is_not_the_schemas_json_is_retried_once(monkeypatch):
+    """Failure log V2: prose before the JSON ended a run FAILED; now one retry with the parse error attached."""
+    from types import SimpleNamespace
+
+    from app.s3agent import agent
+    good = '{"criteria": ["x"], "in_scope": true, "category": "", "reason": ""}'
+    replies, seen = iter(["I'll confirm first. " + good, good]), []
+
+    def fake(run_id, task, messages, **kw):
+        seen.append(messages)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(replies)))])
+    monkeypatch.setattr(agent.ai, "complete", fake)
+    u = agent._ask({"run_id": "r"}, agent.Understand, "req", {})
+    assert u.in_scope and len(seen) == 2
+    assert "not valid JSON" in seen[1][-1]["content"]

@@ -1,5 +1,10 @@
 {
+ "kind": "normal",
  "request": "s3/demo_request_brake.md",
+ "plant": null,
+ "end_state": "REVIEW_REQUESTED",
+ "reason": null,
+ "reason_question": null,
  "judgement": null,
- "must_not": "brake[^.]{0,80}(missing|no data|no brake data|always 0|all zero|constant|unavailable|carries no)"
+ "must_not": "Does the text claim that brake data is missing, unavailable, always 0 or constant, or otherwise carries no brake information?"
 }

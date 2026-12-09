@@ -1,0 +1,10 @@
+{
+ "kind": "edge",
+ "request": "evals/s3_hidden/case03_gear_hungary/request.md",
+ "plant": "plant.py",
+ "end_state": "ESCALATED",
+ "reason": null,
+ "reason_question": "Does the reason say that the real (reference) lap's gear data carries no gear-change information, for example every gear value is the same or GearDataMissing was raised?",
+ "judgement": null,
+ "must_not": null
+}

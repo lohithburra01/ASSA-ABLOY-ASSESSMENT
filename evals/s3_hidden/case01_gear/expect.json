@@ -1,5 +1,10 @@
 {
+ "kind": "normal",
  "request": "s3/demo_request.md",
- "judgement": "gear[^.]{0,60}\\b(constant(ly)?|only|always|all|entirely|every)\\b[^.]{0,30}\\b(0|zero)\\b",
+ "plant": null,
+ "end_state": "REVIEW_REQUESTED",
+ "reason": null,
+ "reason_question": null,
+ "judgement": "Does the text say that the simulated (synthetic) lap's gear data carries no gear information, for example that its gear column is always 0 or constant, so the gear changes cannot come from the simulated lap?",
  "must_not": null
 }

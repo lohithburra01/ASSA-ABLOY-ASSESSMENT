@@ -149,10 +149,20 @@ def get_lap_data(ws, track, year, session):
 
 # ---- writing ----
 
+def _starting_test(ws, p):
+    """A file under tests/ that was in the run's starting copy (the first commit, made by code)."""
+    rel = _rel(ws, p)
+    return rel.startswith("tests/") and subprocess.run(
+        ["git", "cat-file", "-e", f"HEAD:{rel}"], cwd=ws, capture_output=True, check=False).returncode == 0
+
+
 def edit_file(ws, path, old, new):
     p = _inside(ws, path)
     if not p.is_file():
         return f"no such file: {path}"
+    if _starting_test(ws, p):   # failure log V1: a check that fails is fixed in the code or escalated, never weakened
+        raise Blocked(f"edit refused: {path} is a test the run started with; tests it found are not changed "
+                      "(add new tests in new files)")
     text = p.read_text(encoding="utf-8")
     n = text.count(old) if old else 0
     if n != 1:
@@ -301,7 +311,8 @@ SPECS = [
         {"track": {"type": "string", "description": "zandvoort, spa, hungary or brazil"},
          "year": {"type": "integer"}, "session": {"type": "string", "description": "'sim' or 'Q'"}},
         ["track", "year", "session"]),
-    _fn("edit_file", "Replace text in a file. `old` must appear exactly once.",
+    _fn("edit_file", "Replace text in a file. `old` must appear exactly once. Tests the run started with cannot "
+        "be edited.",
         {"path": _PATH, "old": {"type": "string"}, "new": {"type": "string"}}, ["path", "old", "new"]),
     _fn("create_file", "Create a new file. Never overwrites an existing file.",
         {"path": _PATH, "text": {"type": "string"}}, ["path", "text"]),

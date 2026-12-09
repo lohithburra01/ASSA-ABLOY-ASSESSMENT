@@ -1,5 +1,10 @@
 {
+ "kind": "normal",
  "request": "s3/demo_request_throttle.md",
- "judgement": "throttle[^.]{0,140}(\\[?0%?\\]?,? ?(or|and|/|,) ?\\[?100%?\\]?|binary|on/off|on-off|two (unique |distinct )?(values|levels)|only (two|2)|not a (true |real )?percentage|full or (off|zero)|100%? or 0%?)",
+ "plant": null,
+ "end_state": "REVIEW_REQUESTED",
+ "reason": null,
+ "reason_question": null,
+ "judgement": "Does the text say that the throttle data it found takes only two values (0 and 100, on/off), so on that lap the shown throttle is not a true in-between percentage?",
  "must_not": null
 }

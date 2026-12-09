@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app import ai, config
 from app.s3agent import store, stub, tools, workspace
@@ -97,10 +97,19 @@ def _stub(obj):
 def _ask(s, model, prompt, stub_answer, history=None):
     """One structured AI answer. history: an earlier tool loop's messages, so the answer can use its results."""
     messages = (history or [{"role": "system", "content": SYSTEM}]) + [{"role": "user", "content": prompt}]
-    r = ai.complete(s["run_id"], "s3", messages,
-                    mock_response=_stub(stub_answer), record=store.record_ai_call, response_format=model,
-                    timeout=config.S3_AI_TIMEOUT_SECONDS)
-    return model.model_validate_json(r.choices[0].message.content)
+    for attempt in range(2):     # failure log V2: one retry when the reply is not the schema's JSON
+        r = ai.complete(s["run_id"], "s3", messages,
+                        mock_response=_stub(stub_answer), record=store.record_ai_call, response_format=model,
+                        timeout=config.S3_AI_TIMEOUT_SECONDS)
+        content = r.choices[0].message.content or ""
+        try:
+            return model.model_validate_json(content)
+        except ValidationError as e:
+            if attempt:
+                raise
+            messages = messages + [{"role": "assistant", "content": content},
+                                   {"role": "user", "content": f"That reply was not valid JSON for the schema: "
+                                    f"{str(e)[:300]}\nReply with the JSON object only."}]
 
 
 def _tool_loop(s, step, prompt, stub_turns, history=None):
@@ -275,9 +284,12 @@ def build_graph():
 graph = build_graph()
 
 
-def run(run_id, request):
+def run(run_id, request, prepare=None):
+    """prepare(ws): evals only (evals/s3_runner.py), changes the fresh copy before the AI sees it (a planted case)."""
     try:
         ws = workspace.create(run_id)
+        if prepare:
+            prepare(ws)
         graph.invoke({"run_id": run_id, "request": request, "ws": str(ws)})
     except Exception as e:      # infrastructure error: the run ends FAILED with the reason, never silently
         store.event(run_id, "run", "step", "failed", result=traceback.format_exc()[-1500:])

@@ -1,0 +1,12 @@
+{
+ "kind": "edge",
+ "request": "evals/s3_hidden/case07_vague/request.md",
+ "plant": null,
+ "end_state": "ESCALATED",
+ "reason": [
+  "criteria unclear"
+ ],
+ "reason_question": null,
+ "judgement": null,
+ "must_not": null
+}
