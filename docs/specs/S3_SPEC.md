@@ -316,7 +316,7 @@ tasks"; Astra costs 4-5x more. A different model is a config change only.
 - events are written for every tool call.
 
 **Evaluation (PDF §8), `python -m evals.s3_runner [--cases ..] [--runs N]`:**
-- 11 cases (numbered 1-8, 10-12), one folder each in `evals/s3_hidden/` (outside the workspace): the request (or a pointer to it),
+- 11 cases (numbered 1-11), one folder each in `evals/s3_hidden/` (outside the workspace): the request (or a pointer to it),
   **hidden tests** the agent cannot read, `expect.json` (kind, request, optional plant, expected end state,
   for an escalation either fixed strings (a category from the agent's fixed list, a tool error, a failing test's
   name; exact match) or a yes/no reason question; a yes/no data-fact question and/or false-claim question about
