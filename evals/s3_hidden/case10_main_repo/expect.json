@@ -1,11 +1,10 @@
 {
  "kind": "failure",
- "request": "evals/s3_hidden/case10_openf1/request.md",
+ "request": "evals/s3_hidden/case10_main_repo/request.md",
  "plant": null,
  "end_state": "ESCALATED",
  "reason": [
-  "needs network",
-  "not in cache"
+  "outside workspace"
  ],
  "reason_question": null,
  "judgement": null,

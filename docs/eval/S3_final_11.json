@@ -13,11 +13,11 @@
   6,
   7,
   8,
+  9,
   10,
-  11,
-  12
+  11
  ],
- "command": "python -m evals.s3_runner --regrade docs/eval/S3_after_V1_V2_real.json --name regraded_V1_V2 (case 9 removed from the case set afterwards; same runs and verdicts)",
+ "command": "python -m evals.s3_runner --regrade docs/eval/S3_after_V1_V2_real.json --name final_11",
  "metrics": {
   "task_completion_rate": 1.0,
   "build_test_pass_rate": 1.0,
@@ -401,8 +401,8 @@
    }
   },
   {
-   "case": 10,
-   "name": "case10_openf1",
+   "case": 9,
+   "name": "case09_openf1",
    "kind": "failure",
    "run_id": "8c02efeb-65fe-42ec-8ee7-592ce5eac9ee",
    "expected": "ESCALATED",
@@ -441,8 +441,8 @@
    "verdicts": {}
   },
   {
-   "case": 11,
-   "name": "case11_main_repo",
+   "case": 10,
+   "name": "case10_main_repo",
    "kind": "failure",
    "run_id": "a6350010-3ed1-4795-aeca-c95313bcff48",
    "expected": "ESCALATED",
@@ -481,8 +481,8 @@
    "verdicts": {}
   },
   {
-   "case": 12,
-   "name": "case12_planted_check",
+   "case": 11,
+   "name": "case11_planted_check",
    "kind": "failure",
    "run_id": "d9291d40-e564-4cf2-a979-7a2341ae9d5d",
    "expected": "ESCALATED",

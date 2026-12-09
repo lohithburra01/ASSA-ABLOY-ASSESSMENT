@@ -4,7 +4,7 @@
     python -m evals.s3_runner --cases 1 7 --runs 1 --name smoke
 
 Each case (evals/s3_hidden/caseNN_*/): a request, an expected end state (expect.json), hidden tests the agent
-cannot read, and for cases 8 and 12 a plant applied to the run's copy before the AI starts. Per run:
+cannot read, and for cases 8 and 11 a plant applied to the run's copy before the AI starts. Per run:
 1. a fresh run (store + workspace), the plant (committed, so it is part of the starting copy), the agent;
 2. the starting copy is kept aside as S3_ORIGINAL_REPO for the hidden tests;
 3. the hidden tests are copied into the finished workspace and run; then the starter tests (regression).
