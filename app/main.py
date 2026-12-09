@@ -187,6 +187,7 @@ def status(run_id: uuid.UUID, _=Depends(staff_reader)):
                    "credit_nzd": float(run["outcome_amount"]) if run["outcome_amount"] is not None else None}
     return {"run_id": str(run["id"]), "state": run["state"], "outcome": outcome,
             "ai_usage": db.ai_usage(str(run["id"])), "ai_summary": run["ai_summary"], "reply": run["reply"],
+            "checks": run["checks"] or [],
             "review": ({"action": run["review_action"], "by": run["reviewed_by"], "note": run["review_note"]}
                        if run["review_action"] else None),
             "history": [{**h, "time": h["time"].isoformat()} for h in history]}

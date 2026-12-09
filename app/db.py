@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Json
 
 from app import logs
 from app.config import DATABASE_URL
@@ -52,6 +53,7 @@ CREATE TABLE runs (
     review_action text,          -- credit / reject / repair_replace, set once by staff
     reviewed_by text,
     review_note text,            -- why staff decided (trust ticket 05); staff + audit only, never the customer
+    checks jsonb,                -- every rule-table check, in order, ending at the deciding row (trust ticket 04)
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE run_history (
@@ -406,6 +408,12 @@ def get_invoice(customer_id, invoice_id):
     return {"invoice_id": inv["id"], "ordered": inv["ordered_at"].date().isoformat(),
             "delivered": inv["delivered_at"] and inv["delivered_at"].date().isoformat(),
             "lines": [{"line_id": l["id"], "product": l["product"], "quantity": l["quantity"]} for l in lines]}
+
+
+def save_checks(run_id, checks):
+    """The rule table's checks list (trust ticket 04), written by code; staff + audit only."""
+    with connect() as c:
+        c.execute("UPDATE runs SET checks = %s WHERE id = %s", (Json(checks), run_id))
 
 
 def start_review(run_id, row, deadline, source=None, amount=None):

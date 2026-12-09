@@ -226,6 +226,15 @@ function renderRun(run) {
     el("td", {}, el("pre", {}, s.reason)), el("td", {}, s.row ?? ""), el("td", {}, s.source ?? "")));
   const extra = [];
   if (selectedNode === "investigate" && run.ai_summary) extra.push(el("p", {}, el("b", {}, "AI summary: "), run.ai_summary));
+  if (selectedNode === "decide" && run.checks && run.checks.length) {
+    // Trust ticket 04: every check the rule table made, in order, ending at the row that decided.
+    extra.push(el("p", {}, el("b", {}, "Why: the checks the code made, in order")),
+      el("table", { class: "checks" },
+        el("tr", {}, ...["row", "question", "value found", "yes/no", "source"].map((h) => el("th", {}, h))),
+        ...run.checks.map((c) => el("tr", { class: c.answer === "yes" ? "hit" : "" },
+          el("td", {}, c.row), el("td", {}, c.question), el("td", {}, c.value),
+          el("td", {}, c.answer), el("td", {}, c.source)))));
+  }
   if (selectedNode === "reply" && run.reply) extra.push(el("div", { class: "reply" }, run.reply));
   fill($("node-detail"),
     steps.length ? el("table", {}, el("tr", {}, ...["time", "step", "what happened", "row", "source"].map((h) => el("th", {}, h))), ...rows)

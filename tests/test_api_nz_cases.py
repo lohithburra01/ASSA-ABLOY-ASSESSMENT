@@ -55,6 +55,9 @@ def test_answer_key_case(case, customer, message, state, row, source, credit):
     assert s["outcome"]["row"] == row
     assert s["outcome"]["source"] == source
     assert s["outcome"]["credit_nzd"] == credit
+    # Trust ticket 04: staff see why: the checks list ends at the deciding row.
+    assert s["checks"][-1]["row"] == row and s["checks"][-1]["answer"] == "yes"
+    assert {"row", "question", "value", "answer", "source"} <= set(s["checks"][0])
     # an SGR number only when a credit is raised (R5); nothing is credited otherwise (E9)
     assert (s["outcome"]["sgr_number"] is not None) == (credit is not None)
     assert db.payments_for(run_id) == ([credit] if credit is not None else [])

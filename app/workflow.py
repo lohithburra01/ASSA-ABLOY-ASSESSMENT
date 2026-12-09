@@ -108,6 +108,7 @@ def decide_step(s: RunState):
         db.save_claim_lines(s["run_id"], p.invoice_id, lines)
     f = Facts(**found)
     d = decide(p, f, now=config.now(), limit=config.CREDIT_LIMIT, restock_fee=config.RESTOCK_FEE)
+    db.save_checks(s["run_id"], [c.model_dump() for c in d.checks])
     db.record_step(s["run_id"], "decide", d.basis, row=d.row, source=d.source)
     if d.outcome == "reject":
         db.finish_run(s["run_id"], "REJECTED", d.row, source=d.source)
