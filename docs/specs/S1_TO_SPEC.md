@@ -240,7 +240,7 @@ Notes on the table:
 
 **Cost technique:** model routing. The reply always uses the cheap model. The investigation uses it only if the success rate holds.
 
-**Platform:** Python, FastAPI, LangGraph, LiteLLM via OpenRouter, Postgres, Azure Container Apps (West Europe), Key Vault, Application Insights.
+**Platform:** Python, FastAPI, LangGraph, LiteLLM via OpenRouter, Postgres, Azure Container Apps (North Europe), Key Vault, Application Insights.
 
 ## Testing Decisions
 **A good test checks external behaviour only:** what a claim message leads to (end state, row, credit amount, SGR number issued or not, whether a credit call happened). It doesn't check how the nodes are wired.
@@ -282,20 +282,12 @@ Notes on the table:
 - Finish and corrosion exclusions (X2, X3, X7), installation and misuse exclusions (X4–X6). These need inspection, so they stay human judgment inside row 7.
 - Automatic door operators (W11: commissioning date plus a service contract)
 - Real credit or ERP systems
-- Real staff authentication (the staff id is a header; production would use Entra ID)
+- Staff roles and customer login (any signed-in account is staff; a customer picker stands in for customer login; see `docs/S1_LIMITATIONS.md`)
 - Multi-agent designs (PDF O8: agent count isn't scored)
 
-## Further Notes
-1. **Token budget** for the investigation isn't set yet (IBM harness video).
-2. **CI** running the deterministic tests is ticket 14.
-3. **"Each fixed failure becomes a test"** must be done during the E5 failure analysis.
-4. **Deliverables not started:**
-   - README (V2)
-   - architecture and trust-boundary diagram (V3)
-   - eval report (E7, V5)
-   - cost report (V6)
-   - security note (V7)
-   - scaling and production notes (D5, V8)
-5. **S3 has no spec yet**, but the PDF requires two working scenarios (A3, V4).
-6. **Nothing is deployed yet** (D1).
-7. **Tickets 05–17 still apply.** Tickets 07 (AI investigator) and 11 (eval runner) take the new data. A new re-skin ticket comes first: rules → decision table (TDD) → seed and answer key → API tests green.
+## Further Notes (status when the deliverables were written)
+1. **Token budget:** set. `INVESTIGATE_TOKEN_BUDGET` and `TOOL_CALL_BUDGET` in `app/config.py`; over budget, the investigator abstains and the claim goes to staff.
+2. **CI:** `.github/workflows/tests.yml` runs the deterministic tests on every push.
+3. **Each fixed failure has a test:** see the "Proof" line of each entry in `docs/S1_FAILURE_LOG.md`.
+4. **Deliverables:** README, `docs/S1_ARCHITECTURE.md`, `docs/S1_EVALUATION.md`, `docs/S1_COST_REPORT.md`, `docs/S1_SECURITY.md`, `docs/S1_LIMITATIONS.md`.
+5. **Deployed:** Azure Container Apps, North Europe, behind Microsoft Entra sign-in (`infra/deploy.sh`).

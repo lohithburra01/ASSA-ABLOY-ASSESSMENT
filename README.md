@@ -3,22 +3,21 @@
 | | Scenario | What it is | State |
 |---|---|---|---|
 | **Primary** | **S1 Workflow orchestration** | ASSA ABLOY New Zealand returns (SGR) + warranty claims. The AI reads a customer's message and proposes facts; code checks them against the invoice and applies ASSA ABLOY NZ's own published rules; a human decides anything unclear. | Built, evaluated, live on Azure |
-| **Secondary** | **S3 Code & test agent** | A small coding agent that does one real task on a micro-repo, validated by deterministic tests. | In progress (see `NOW.md`, S3 section) |
+| **Secondary** | **S3 Code & test agent** | A small coding agent that does one real task on a micro-repo, validated by deterministic tests. | In progress |
 
 **Live (S1):** https://assa-s1-app.mangobush-b1e1403b.northeurope.azurecontainerapps.io/dashboard (Microsoft sign-in) · API docs at `/docs`.
 
 ## Where everything is
 | PDF deliverable | File |
 |---|---|
-| Architecture + trust boundaries + data flow (V3) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| Evaluation report: baseline vs final, metrics, failed cases (V5, E5, E7) | [`docs/eval/EVAL_REPORT.md`](docs/eval/EVAL_REPORT.md) |
-| Cost report (V6, L3–L7) | [`docs/COST_REPORT.md`](docs/COST_REPORT.md) |
-| Security note (V7) | [`docs/SECURITY.md`](docs/SECURITY.md) |
-| Scaling, production changes, known limitations (D5, V8) | [`docs/PRODUCTION.md`](docs/PRODUCTION.md) |
-| Every mistake found while building (AI F1–F8, build B1–B12) | [`docs/S1_FAILURE_LOG.md`](docs/S1_FAILURE_LOG.md) |
+| Architecture + trust boundaries + data flow (V3) | [`docs/S1_ARCHITECTURE.md`](docs/S1_ARCHITECTURE.md) |
+| Evaluation report: baseline vs final, metrics, failed cases (V5, E5, E7) | [`docs/S1_EVALUATION.md`](docs/S1_EVALUATION.md) |
+| Cost report (V6, L3–L7) | [`docs/S1_COST_REPORT.md`](docs/S1_COST_REPORT.md) |
+| Security note (V7) | [`docs/S1_SECURITY.md`](docs/S1_SECURITY.md) |
+| Scaling, production changes, known limitations (D5, V8) | [`docs/S1_LIMITATIONS.md`](docs/S1_LIMITATIONS.md) |
+| Every mistake found while building (AI F1–F10, build B1–B17) | [`docs/S1_FAILURE_LOG.md`](docs/S1_FAILURE_LOG.md) |
 | Answer key: 19 cases with expected results | [`docs/S1_TEST_CASES.md`](docs/S1_TEST_CASES.md) |
 | Where the business rules come from (ASSA ABLOY NZ pages) | [`docs/S1_ASSA_RETURNS_SOURCES.md`](docs/S1_ASSA_RETURNS_SOURCES.md) |
-| Every PDF requirement with an ID | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) |
 
 ## Code map (S1)
 | Path | Does |
@@ -68,7 +67,7 @@ python -m evals.runner --ai real --no-judge --models baseline  --name COST_basel
 python -m evals.runner --ai real --no-judge --models optimized --name COST_optimized_real
 python -m evals.compare docs/eval/COST_baseline_real.json docs/eval/COST_optimized_real.json
 ```
-Each run writes `docs/eval/<name>.md` + `.json`. Exit code 0 only if every case passes all its runs (pass^k). Results and how each number is measured: [`docs/eval/EVAL_REPORT.md`](docs/eval/EVAL_REPORT.md).
+Each run writes `docs/eval/<name>.md` + `.json`. Exit code 0 only if every case passes all its runs (pass^k). Results and how each number is measured: [`docs/S1_EVALUATION.md`](docs/S1_EVALUATION.md).
 
 ## Deploy to Azure
 ```bash
