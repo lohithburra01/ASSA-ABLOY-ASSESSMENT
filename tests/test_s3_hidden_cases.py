@@ -39,6 +39,15 @@ MUST_FAIL = {
 }
 
 
+# The placement tests compare frames pixel by pixel and need a TrueType font: the renderer's F1 fonts (kept out
+# of git) or Windows Arial. Without one (Linux CI) the renderer falls back to Pillow's tiny default font, so those
+# tests are left out there; they run on any machine with the fonts.
+HAS_FONT = any(Path(p).exists() for p in (r"C:\Users\91910\Downloads\Formula1\Formula1-Regular_web_0.ttf.ttf",
+                                          r"C:\Windows\Fonts\arial.ttf"))
+PLACEMENT = "sits_in_the_speed_rows"
+NO_PLACEMENT = () if HAS_FONT else ("-k", f"not {PLACEMENT}")
+
+
 def expect(case):
     return json.loads((HIDDEN / case / "expect.json").read_text(encoding="utf-8"))
 
@@ -103,12 +112,12 @@ def test_succeed_cases_pass_on_the_reference_and_fail_on_the_untouched_repo(tmp_
     original, reference = fresh(tmp_path, "original"), fresh(tmp_path, "reference")
     apply(case, reference)
     name = install_hidden(case, reference)
-    assert_all_pass(run_pytest(reference, f"tests/{name}", original=original))
+    assert_all_pass(run_pytest(reference, f"tests/{name}", *NO_PLACEMENT, original=original))
 
     install_hidden(case, original)
-    bad = run_pytest(original, f"tests/{name}")
+    bad = run_pytest(original, f"tests/{name}", *NO_PLACEMENT)
     assert bad.returncode != 0
-    missing = set(MUST_FAIL[case]) - failed(bad, name)
+    missing = {t for t in MUST_FAIL[case] if HAS_FONT or PLACEMENT not in t} - failed(bad, name)
     assert not missing, f"passed on the untouched repo: {missing}"
 
 

@@ -57,3 +57,6 @@ NOW_S3.md
 
 # F1 fonts: private image only, never in git (docker_fonts/README.md)
 docker_fonts/*.ttf
+
+# S3 CLI preview frames saved during runs
+s3_preview_*.png
