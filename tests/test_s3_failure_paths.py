@@ -60,9 +60,9 @@ def test_the_revise_step_is_given_the_failure_output(monkeypatch):
     from app.s3agent import agent
     real = agent._tool_loop
 
-    def spy(s, step, prompt, turns):
+    def spy(s, step, prompt, turns, history=None):
         seen.append((step, prompt))
-        return real(s, step, prompt, turns)
+        return real(s, step, prompt, turns, history=history)
     monkeypatch.setattr(agent, "_tool_loop", spy)
     monkeypatch.setattr(stub, "CODE_TURNS", BREAK)
     monkeypatch.setattr(stub, "REVISE_TURNS", FIX)

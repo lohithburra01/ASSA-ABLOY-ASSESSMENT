@@ -2,6 +2,7 @@
 
 The copy and every git command are done by code, never by the AI.
 """
+import json
 import os
 import shutil
 import stat
@@ -42,8 +43,8 @@ def create(run_id) -> Path:
     _git(ws, "add", "-A")
     _git(ws, "commit", "-q", "-m", "initial copy of s3_fixture")
     # lint baseline of the untouched copy: a change must not add findings
-    n, _ = tools.lint_findings(ws)
-    (ws / ".git" / "s3_lint_baseline").write_text(str(n or 0))
+    found, _ = tools.lint_findings(ws)
+    (ws / ".git" / "s3_lint_baseline").write_text(json.dumps(found or []))
     return ws
 
 

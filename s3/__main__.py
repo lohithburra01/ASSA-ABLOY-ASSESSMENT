@@ -41,7 +41,7 @@ def _print_review(s):
     if s["summary"]:
         print(f"\nSummary: {s['summary']}")
     print("\nCriteria:")
-    proof = (s.get("plan") or {}).get("test_per_criterion", {})
+    proof = {p["criterion"]: p["test"] for p in (s.get("plan") or {}).get("test_per_criterion", [])}
     for c in s["criteria"]:
         print(f"  - {c}" + (f"   [proof: {proof[c]}]" if c in proof else ""))
     if s["risks"]:

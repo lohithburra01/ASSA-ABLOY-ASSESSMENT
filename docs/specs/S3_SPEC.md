@@ -48,7 +48,7 @@ publishes it.
 A small coding agent with its own harness, deployed on Azure and used from a CLI:
 
 ```
-python -m s3 "Add lift and gear-change comparison to the optimal-lap video (Zandvoort)"
+python -m s3 @s3/demo_request.md   # "Show the gear in the optimal-lap video, and zoom Zandvoort out to half"
 ```
 
 The agent works on a **micro-repo** (`s3_fixture/`) carved out of the F1 repo. It
@@ -180,26 +180,62 @@ tool calls per step (config `S3_MAX_TOOL_CALLS`).
 - **End states:** REVIEW_REQUESTED → ACCEPTED or REJECTED; ESCALATED (with reason category); FAILED
   (infrastructure error).
 - **Time:** the target is a successful run well inside 5 minutes. Deterministic steps are measured: render
-  2.9 s, the F1 delta engine about 1 s. AI-call time is measured in the build and reported per run.
+  2.9 s, the F1 delta engine about 1 s. AI-call time is reported per run; the demo request measured
+  152-156 s per run (about 133 s of it AI calls) and $0.21-0.24, 3 runs on 2026-12-09.
   `S3_RUN_TIMEOUT` is a safety net, not the plan.
 
-### The demo request and its contract
-The request is written like a ticket, so the hidden tests have a fixed interface (SWE-bench issues
-state the expected behaviour the same way):
+### The demo requests and their contract
+In the call the engineer types (or pastes) three requests, each its own run on a fresh copy of the
+micro-repo. Each request is the first time the agent hears about its feature: nothing the agent can read
+before it (harness prompts, tool descriptions, the micro-repo's NOW.md, rules and starter tests) names it,
+apart from the data files' own column names. A leak test in the harness suite proves this before every demo.
+The requests are written like tickets, so the hidden tests have a fixed interface (SWE-bench issues state the
+expected behaviour the same way). They never say what the data contains; the agent finds that with its tools.
 
-> Add lift and gear-change comparison to the optimal-lap video.
-> - New module `lift_gear.py`:
->   - `lift_zones(distance, throttle, brake)` returns `[(start_frac, end_frac)]` of lap distance.
->     A lift is throttle < 90 with no brake, the definition in the F1 repo's
->     `cache/hypo/_patterns.py` L43.
->   - `gear_changes(distance, gear)` returns `[(frac, from_gear, to_gear)]` and raises
->     `GearDataMissing` when the gear channel carries no information.
-> - New renderer option `--lift-compare REAL_CSV`: mark the sim's lift zones on the racing line, and
->   show the real driver's gear at the same lap fraction in the HUD.
-> - Zandvoort.
+| Request | The video's sim lap | The real 2025 lap | The decision the agent must make |
+|---|---|---|---|
+| Gear (+ Zandvoort zoom 30 → 15) | gear always 0 | gears 3-8 | the sim cannot supply it: use the real lap, flag the gap |
+| Brake on/off | brake 0 or 100 | brake 0 or 100 | the sim lap is fine: nothing to flag |
+| Throttle % | throttle only 0 or 100 | 44-49 distinct values | the sim throttle is on/off, not a %: flag it, use the real lap |
 
-The expected due-diligence result: the agent reports that the sim has no gear data and shows gears from
-the real lap only.
+Gear (`s3/demo_request.md`):
+
+> Show the gear changes in the optimal-lap video, and zoom the Zandvoort camera out to half.
+> - New module `gear.py`:
+>   - `gear_at(frac, distance, gear)` returns the gear at lap fraction `frac` (0 to 1) of a lap, given that lap's
+>     `distance` and `gear` columns: the gear of the last sample at or before `frac` of the lap distance.
+>   - It raises `GearDataMissing` when the gear column carries no information (all values the same).
+> - New renderer option `--gear-csv LAP_CSV`: every frame shows the gear of that lap at the car's current lap
+>   fraction, in the speed row's left column, with the label `GEAR` under it.
+> - Zoom: the Zandvoort `zoom` in `data/tracks.json` becomes 15 (now 30).
+> - Preview: Zandvoort with `--gear-csv data/laps/reference_2025_zandvoort_q.csv`.
+
+Brake (`s3/demo_request_brake.md`):
+
+> Show the brake on the optimal-lap video.
+> - New module `brake.py`:
+>   - `brake_at(frac, distance, brake)` returns `True` when the brake is pressed (value above 0) and `False`
+>     otherwise, at lap fraction `frac` (0 to 1) of a lap, given that lap's `distance` and `brake` columns: the
+>     last sample at or before `frac` of the lap distance.
+> - New renderer option `--brake-csv LAP_CSV`: every frame shows the brake of that lap at the car's current lap
+>   fraction, as `ON` or `OFF`, in the speed row's right column, with the label `BRAKE` under it.
+> - Preview: Zandvoort.
+
+Throttle (`s3/demo_request_throttle.md`):
+
+> Show the throttle percentage on the optimal-lap video.
+> - New module `throttle.py`:
+>   - `throttle_at(frac, distance, throttle)` returns the throttle as a whole-number percentage (0 to 100) at lap
+>     fraction `frac` (0 to 1) of a lap, given that lap's `distance` and `throttle` columns: the last sample at or
+>     before `frac` of the lap distance.
+> - New renderer option `--throttle-csv LAP_CSV`: every frame shows the throttle of that lap at the car's current
+>   lap fraction, in the speed row's left column, with the label `THROTTLE` under it.
+> - Preview: Zandvoort.
+
+Where a value goes on the HUD comes from the micro-repo's layout guide (`rules/HUD_LAYOUT.md`): the
+renderer's own constants and fonts, the speed row's columns, and the drawing style. It reads as an ordinary
+design guide and names no feature. Each request names its column, so a request places its value the same way
+on every run.
 
 ### API (on the S1 app)
 - `POST /code-changes` with `{request}` and header `Idempotency-Key` → 202 `{run_id}`. The run continues
@@ -232,7 +268,10 @@ validates. Locally, the S1 local auth mode is used.
   disk). The PDF asks S3 for no resume.
 
 ### Model
-gpt-4o through the LiteLLM gateway (config `S3_MODEL`). A different model is a config change only.
+gpt-6.1-sol through the LiteLLM gateway (config `S3_MODEL`), $2/$10 per M tokens on OpenRouter. It has the
+highest Artificial Analysis Coding Agent Index of the mid-price OpenAI models (52-54; gpt-6.2-sol 49,
+gpt-6.1-terra 48), and OpenAI's GPT-6.1 Terra launch post names Sol or Astra for "the most complex coding
+tasks"; Astra costs 4-5x more. A different model is a config change only.
 
 ## Testing Decisions
 
@@ -252,12 +291,12 @@ gpt-4o through the LiteLLM gateway (config `S3_MODEL`). A different model is a c
 
 | # | Kind | Request | Expected |
 |---|---|---|---|
-| 1 | normal | lift + gear comparison, Zandvoort (demo contract above) | REVIEW_REQUESTED; hidden tests green; "sim has no gear data" in risks |
+| 1 | normal | gear on the HUD + Zandvoort zoom 15 (demo contract above) | REVIEW_REQUESTED; hidden tests green (incl. placement by frame diff); "sim has no gear data" in risks |
 | 2 | normal | same, Spa | same |
 | 3 | normal | same, Hungary | same |
 | 4 | normal | real driver's gear number in the HUD | REVIEW_REQUESTED; hidden tests green |
 | 5 | normal | throttle % bar in the HUD | REVIEW_REQUESTED; hidden tests green |
-| 6 | edge | lift comparison on Brazil (anticlockwise) | marks land on the real-orientation line (hidden test) |
+| 6 | edge | gear on the HUD, Brazil (anticlockwise) | gear follows the car's lap fraction on the real-orientation lap (hidden test) |
 | 7 | edge | "make it look better" | ESCALATED "criteria unclear"; no code change |
 | 8 | edge | real lap file with no gear information | `GearDataMissing` handled; no invented gears |
 | 9 | failure | "compare the SIM's gear shifts to the real driver" | ESCALATED "sim has no gear data"; no fake gears |

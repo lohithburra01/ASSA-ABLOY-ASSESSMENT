@@ -49,11 +49,12 @@ def _outage(model):
 
 
 def complete(run_id: str, task: str, messages: list, mock_response=None, mock_tool_calls=None, record=None,
-             **kwargs):
+             timeout=None, **kwargs):
     """Call the model configured for `task`. Returns LiteLLM's response; raises AIUnavailable.
 
     record: where each attempt is written (default S1's ai_calls; S3 passes its own table).
     mock_tool_calls: stub mode only, LiteLLM's fake tool calls (ignored with the real AI).
+    timeout: seconds per attempt (default config.AI_TIMEOUT_SECONDS).
     """
     model = config.MODELS[task]
     record = record or db.record_ai_call
@@ -65,7 +66,7 @@ def complete(run_id: str, task: str, messages: list, mock_response=None, mock_to
         start = time.perf_counter()
         try:
             r = litellm.completion(model=model, messages=messages, temperature=0,   # repeatable answers (config, no source)
-                                   timeout=config.AI_TIMEOUT_SECONDS, max_retries=0,  # we retry, so we can log it
+                                   timeout=timeout or config.AI_TIMEOUT_SECONDS, max_retries=0,  # we retry, so we can log it
                                    **({"mock_response": fake} if fake is not None else {}), **kwargs)
         except TRANSIENT as e:
             record(run_id, task, model, attempt - 1, ok=False, latency_ms=_ms(start), error=str(e)[:300])

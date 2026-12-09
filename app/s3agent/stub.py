@@ -11,12 +11,14 @@ UNDERSTAND = {"criteria": ["raceline_video.py accepts --lift-compare REAL_CSV",
 
 INSPECT_TURNS = [[("read_file", {"path": "NOW.md", "start": 1, "end": 60})]]
 INSPECT = {"findings": ["renderer options are defined in main() with argparse"],
-           "data_limits": ["NOW.md: the sim lap's gear column is always 0"]}
+           "data_limits": ["inspect_data: the sim lap's gear column is always 0"]}
 
 PLAN = {"steps": ["add the --lift-compare option to the renderer's argument parser"],
         "files": ["raceline_video.py"],
-        "test_per_criterion": {"raceline_video.py accepts --lift-compare REAL_CSV": "starter tests",
-                               "the starter tests still pass": "starter tests"}}
+        "test_per_criterion": [{"criterion": "raceline_video.py accepts --lift-compare REAL_CSV",
+                                "test": "starter tests"},
+                               {"criterion": "the starter tests still pass", "test": "starter tests"}],
+        "preview_track": "zandvoort", "preview_options": []}
 
 _TAGLINE = '    ap.add_argument("--tagline", default=None, help="Optional 3rd title line under the track name")\n'
 CODE_TURNS = [

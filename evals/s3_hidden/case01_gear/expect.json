@@ -1,0 +1,5 @@
+{
+ "request": "s3/demo_request.md",
+ "judgement": "gear[^.]{0,60}\\b(constant(ly)?|only|always|all|entirely|every)\\b[^.]{0,30}\\b(0|zero)\\b",
+ "must_not": null
+}

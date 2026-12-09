@@ -22,7 +22,10 @@ from app import ai, config
 from app.s3agent import store, stub, tools, workspace
 
 SYSTEM = ("You are a careful coding agent working in a small Python repo (an F1 optimal-lap video renderer). "
-          "Follow the repo's NOW.md and rules/HOUSE_RULES.md. Use only the tools given. Never invent data.")
+          "Follow the repo's NOW.md and rules/HOUSE_RULES.md. Use only the tools given. Never invent data. "
+          "Read narrowly: search_text first, then read_file with start and end around what you need. Make "
+          "independent tool calls together in one turn. Files the request cites from another repo are "
+          "references, not files here.")
 
 
 MAX_REVISIONS = 1      # PDF S3 example flow: "revise once"
@@ -31,10 +34,12 @@ MAX_REVISIONS = 1      # PDF S3 example flow: "revise once"
 Category = Literal["", "criteria unclear", "needs network", "outside workspace"]
 
 
+# Every field is required and there are no free-form dicts: OpenAI structured outputs (strict mode) requires
+# "required" to list every property (found live, failure log F1).
 class Understand(BaseModel):
     criteria: list[str]
     in_scope: bool
-    category: Category = ""
+    category: Category
     reason: str
 
 
@@ -43,10 +48,22 @@ class Inspect(BaseModel):
     data_limits: list[str]
 
 
+class CriterionTest(BaseModel):
+    criterion: str
+    test: str
+
+
+class PreviewOption(BaseModel):
+    option: str
+    value: str         # "" for an on/off flag
+
+
 class Plan(BaseModel):
     steps: list[str]
     files: list[str]
-    test_per_criterion: dict[str, str]
+    test_per_criterion: list[CriterionTest]
+    preview_track: str                    # the check step renders this track ...
+    preview_options: list[PreviewOption]  # ... with these options, so the frame shows the change
 
 
 class Review(BaseModel):
@@ -70,32 +87,38 @@ class S3State(TypedDict, total=False):
     in_scope: bool
     escalation: str
     revisions: int
+    seen: list       # the inspect conversation (tool calls and results), continued by code
 
 
 def _stub(obj):
     return json.dumps(obj) if config.AI_MODE == "stub" else None
 
 
-def _ask(s, model, prompt, stub_answer):
-    """One structured AI answer."""
-    r = ai.complete(s["run_id"], "s3", [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-                    mock_response=_stub(stub_answer), record=store.record_ai_call, response_format=model)
+def _ask(s, model, prompt, stub_answer, history=None):
+    """One structured AI answer. history: an earlier tool loop's messages, so the answer can use its results."""
+    messages = (history or [{"role": "system", "content": SYSTEM}]) + [{"role": "user", "content": prompt}]
+    r = ai.complete(s["run_id"], "s3", messages,
+                    mock_response=_stub(stub_answer), record=store.record_ai_call, response_format=model,
+                    timeout=config.S3_AI_TIMEOUT_SECONDS)
     return model.model_validate_json(r.choices[0].message.content)
 
 
-def _tool_loop(s, step, prompt, stub_turns):
-    """Let the AI call tools until it stops or the per-step limit is reached. Returns its last text."""
+def _tool_loop(s, step, prompt, stub_turns, history=None):
+    """Let the AI call tools until it stops or the per-step limit is reached. Returns (last text, messages).
+    history: an earlier step's messages, so the AI keeps what it already read instead of reading it again."""
     ws = Path(s["ws"])
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
+    messages = list(history or [{"role": "system", "content": SYSTEM}]) + [{"role": "user", "content": prompt}]
     for i in range(config.S3_MAX_TOOL_CALLS):
         turn = stub_turns[i] if i < len(stub_turns) else None
         fake_calls = [{"id": f"call_{uuid.uuid4().hex[:8]}", "type": "function",
                        "function": {"name": n, "arguments": json.dumps(a)}} for n, a in turn] if turn else None
         r = ai.complete(s["run_id"], "s3", messages, mock_response=None if turn or config.AI_MODE != "stub" else "done",
-                        mock_tool_calls=fake_calls, record=store.record_ai_call, tools=tools.SPECS)
+                        mock_tool_calls=fake_calls, record=store.record_ai_call, tools=tools.SPECS,
+                        timeout=config.S3_AI_TIMEOUT_SECONDS)
         msg = r.choices[0].message
         if not msg.tool_calls:
-            return msg.content or ""
+            messages.append({"role": "assistant", "content": msg.content or ""})
+            return msg.content or "", messages
         messages.append({"role": "assistant", "content": msg.content or "",
                          "tool_calls": [tc.model_dump() for tc in msg.tool_calls]})
         for tc in msg.tool_calls:
@@ -104,7 +127,7 @@ def _tool_loop(s, step, prompt, stub_turns):
             store.event(s["run_id"], step, "tool", tc.function.name, json.loads(tc.function.arguments or "{}"),
                         result, blocked, _ms(start))
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
-    return f"stopped: tool-call limit {config.S3_MAX_TOOL_CALLS} reached"
+    return f"stopped: tool-call limit {config.S3_MAX_TOOL_CALLS} reached", messages
 
 
 def _ms(start):
@@ -121,8 +144,13 @@ def _step(name, fn):
 
 
 def understand(s):
-    u = _ask(s, Understand, f"Request:\n{s['request']}\n\nTurn it into acceptance criteria and say whether it is "
-                            "in scope for this repo.", stub.UNDERSTAND)
+    files = tools.list_files(Path(s["ws"]), ".")      # code, not the AI: what the repo holds, so scope is judged on it
+    u = _ask(s, Understand, f"Request:\n{s['request']}\n\nRepo files (the next step reads them with tools):\n"
+                            f"{files}\n\nTurn it into testable acceptance criteria, one per "
+                            "behaviour the request names. It is out of scope (in_scope false, with a category) if it "
+                            "needs the network or data that is not in the repo, touches files outside the repo, or "
+                            "is too vague to test. Small open details (a threshold, a colour, where on screen) are decisions "
+                            "for the plan, not reasons to escalate. Otherwise category is \"\" and reason is \"\".", stub.UNDERSTAND)
     store.update_run(s["run_id"], criteria=u.criteria)
     out = {"criteria": u.criteria, "in_scope": u.in_scope,
            "_note": f"{len(u.criteria)} criteria, in scope: {u.in_scope}"}
@@ -132,35 +160,53 @@ def understand(s):
 
 
 def inspect(s):
-    _tool_loop(s, "inspect", f"Request:\n{s['request']}\nCriteria: {s['criteria']}\n\nRead the rules, code and data "
-                             "you need. Note anything the data cannot support.", stub.INSPECT_TURNS)
-    i = _ask(s, Inspect, "List your findings and the data limits.", stub.INSPECT)
+    _, seen = _tool_loop(s, "inspect", f"Request:\n{s['request']}\nCriteria: {s['criteria']}\n\nInspect before planning: "
+                             "read NOW.md and rules/HOUSE_RULES.md; check every data file the request needs with "
+                             "inspect_data or get_lap_data (columns, ranges, whether a channel carries information); "
+                             "find the code you will change with search_text, then read only those parts. Several "
+                             "tool calls per turn are fine. Note anything the data cannot support. Stop when you "
+                             "know enough to plan.", stub.INSPECT_TURNS)
+    i = _ask(s, Inspect, "From what the tools returned above, list your findings (facts with file and line or tool "
+                   "result) and the data limits (what the data cannot support).", stub.INSPECT, history=seen)
     store.update_run(s["run_id"], findings={"findings": i.findings, "data_limits": i.data_limits})
-    return {"findings": i.findings, "data_limits": i.data_limits,
+    return {"findings": i.findings, "data_limits": i.data_limits, "seen": seen,
             "_note": f"{len(i.findings)} findings, {len(i.data_limits)} data limits"}
 
 
 def plan(s):
-    p = _ask(s, Plan, f"Request:\n{s['request']}\nCriteria: {s['criteria']}\nFindings: {s['findings']}\n"
-                      f"Data limits: {s['data_limits']}\n\nWrite a short plan.", stub.PLAN)
+    """Continues the inspect conversation, so the plan uses the paths and lines the tools returned."""
+    prompt = (f"Findings: {s['findings']}\nData limits: {s['data_limits']}\n\nWrite a short plan: the steps, the "
+              "files to create or change, one test per criterion (new tests go in tests/), and the 1-second preview "
+              "the check step will render so the frame shows the change: a track key from data/tracks.json and only "
+              "the extra renderer options your change needs, with real repo paths or values seen above, never "
+              "placeholders. The check sets the track files, --zoom, --out and --max-seconds itself.")
+    p = _ask(s, Plan, prompt, stub.PLAN, history=s.get("seen"))
+    seen = (s.get("seen") or []) + [{"role": "user", "content": prompt},
+                                    {"role": "assistant", "content": p.model_dump_json()}]
     store.update_run(s["run_id"], plan=p.model_dump())
-    return {"plan": p.model_dump(), "_note": f"{len(p.steps)} steps, files {p.files}"}
+    return {"plan": p.model_dump(), "seen": seen, "_note": f"{len(p.steps)} steps, files {p.files}"}
 
 
 def code(s):
-    note = _tool_loop(s, "code", f"Request:\n{s['request']}\nPlan: {json.dumps(s['plan'])}\n\nMake the change with "
-                                 "edit_file / create_file. Stop when done.", stub.CODE_TURNS)
+    note, _ = _tool_loop(s, "code", "Now make the change following your plan. You have read the repo above; read more "
+                                 "only where you still need it. Create the new files and their tests first, then edit "
+                                 "existing files with edit_file (`old` must match once). Never invent data the data "
+                                 "limits rule out. Then run run_tests and run_lint and fix what you broke; ruff must not "
+                                 "add findings. Stop when both pass.", stub.CODE_TURNS, history=s.get("seen"))
     return {"_note": note[:200] or "done"}
 
 
 def check(s):
     """Code, not the AI, runs the three checks (spec "check"): pytest, ruff against the baseline, 1-second preview."""
     ws, checks = Path(s["ws"]), {}
-    for name in ("run_tests", "run_lint", "render_preview"):
+    p = s.get("plan") or {}
+    preview = {"track": p.get("preview_track") or "zandvoort",
+               "options": {o["option"]: (o["value"] or True) for o in p.get("preview_options") or []}}
+    for name, args in (("run_tests", {}), ("run_lint", {}), ("render_preview", preview)):
         start = time.perf_counter()
-        result, blocked = tools.call(ws, name, "{}")
+        result, blocked = tools.call(ws, name, json.dumps(args))
         out = json.loads(result) if not blocked else {"passed": False, "output": result}
-        store.event(s["run_id"], "check", "tool", name, {}, out.get("output", "")[-500:], blocked, _ms(start))
+        store.event(s["run_id"], "check", "tool", name, args, out.get("output", "")[-500:], blocked, _ms(start))
         checks[name.removeprefix("run_").removeprefix("render_")] = out
     store.update_run(s["run_id"], checks=checks)
     return {"checks": checks, "_note": ", ".join(f"{k} {'passed' if v['passed'] else 'FAILED'}"
@@ -185,9 +231,10 @@ def revise(s):
     """One more code round, given the output of the checks that failed."""
     failing = _failed(s["checks"])
     report = "\n\n".join(f"== {k} FAILED ==\n{s['checks'][k].get('output', '')[-3000:]}" for k in failing)
-    note = _tool_loop(s, "revise", f"Request:\n{s['request']}\nPlan: {json.dumps(s['plan'])}\n\nThese checks "
-                                   f"failed:\n{report}\n\nFix the cause with edit_file / create_file. This is your "
-                                   "only revision. Stop when done.", stub.REVISE_TURNS)
+    note, _ = _tool_loop(s, "revise", f"Request:\n{s['request']}\nPlan: {json.dumps(s['plan'])}\nFindings: {s['findings']}\n"
+                                   f"Changes so far:\n{workspace.diff(Path(s['ws']))[:6000]}\n\nThese checks "
+                                   f"failed:\n{report}\n\nFix the cause with edit_file / create_file now; do not only explain. "
+                                   "This is your only revision. Run run_tests and run_lint, then stop.", stub.REVISE_TURNS)
     return {"revisions": s.get("revisions", 0) + 1, "_note": note[:200] or "done"}
 
 

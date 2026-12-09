@@ -50,11 +50,16 @@ AI_MODE = os.environ.get("AI_MODE", "stub")
 # Ticket 15 (PDF L4-L6): two named sets, same prompts and cases, only the models differ.
 # baseline = strong model on every step; optimized = task routing, cheap model for investigate + reply.
 # The judge stays the same in both so its scores compare.
+# S3 code agent: one model on every step. gpt-6.1-sol: highest Artificial Analysis Coding Agent Index of the
+# mid-price OpenAI models (52-54; 6.2 Sol 49, 6.1 Terra 48), and OpenAI's Terra launch post says "for the most
+# complex coding tasks, GPT-6.1 Sol and GPT-6 Astra remain the better choice". $2/$10 per M on OpenRouter
+# (2026-12-09); Astra is $8-10/$40-50. gpt-4o and gpt-4.1, tried first, ran out of tool calls (S3_FAILURE_LOG F3).
+S3_MODEL = os.environ.get("S3_MODEL", "openrouter/openai/gpt-6.1-sol")
 MODEL_SETS = {
     "baseline": {"investigate": "openrouter/openai/gpt-4o", "reply": "openrouter/openai/gpt-4o",
-                 "judge": "openrouter/openai/gpt-4o", "s3": "openrouter/openai/gpt-4o"},
+                 "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL},
     "optimized": {"investigate": "openrouter/openai/gpt-4o-mini", "reply": "openrouter/openai/gpt-4o-mini",
-                  "judge": "openrouter/openai/gpt-4o", "s3": "openrouter/openai/gpt-4o"},   # s3: one model (config, no source)
+                  "judge": "openrouter/openai/gpt-4o", "s3": S3_MODEL},
 }
 MODEL_SET = os.environ.get("MODEL_SET", "optimized")
 MODELS = dict(MODEL_SETS[MODEL_SET])
@@ -63,6 +68,9 @@ MODELS = dict(MODEL_SETS[MODEL_SET])
 MODEL_PRICES = {
     "openrouter/openai/gpt-4o-mini": (0.15e-6, 0.60e-6),
     "openrouter/openai/gpt-4o": (2.50e-6, 10.00e-6),
+    "openrouter/openai/gpt-4.1": (2.00e-6, 8.00e-6),
+    "openrouter/openai/gpt-6.1-terra": (1.00e-6, 5.00e-6),
+    "openrouter/openai/gpt-6.1-sol": (2.00e-6, 10.00e-6),
 }
 AI_ATTEMPTS = 3            # AWS Builders' Library: retry with backoff + jitter
 # Investigator budgets (spec story 32; IBM harness video): stop a runaway loop, then abstain -> human.
@@ -79,4 +87,5 @@ S3_FIXTURE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 S3_WORK_ROOT = os.environ.get("S3_WORK_ROOT") or os.path.join(tempfile.gettempdir(), "s3")   # spec: /tmp/s3/<run-id>
 S3_MAX_TOOL_CALLS = int(os.environ.get("S3_MAX_TOOL_CALLS", "12"))   # per step; config, no source
 S3_CMD_TIMEOUT_SECONDS = int(os.environ.get("S3_CMD_TIMEOUT_SECONDS", "120"))  # config, no source: tests ~4 s
+S3_AI_TIMEOUT_SECONDS = int(os.environ.get("S3_AI_TIMEOUT_SECONDS", "120"))  # config, no source: writing a module takes longer than a 10 s reply
 S3_READ_MAX_LINES = 400   # read_file lines per call; config, no source (renderer is 1314 lines)

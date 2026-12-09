@@ -1,5 +1,4 @@
 """Starter tests = the regression set. They must stay green after any change."""
-import csv
 import subprocess
 import sys
 
@@ -27,17 +26,6 @@ def test_loader_reads_every_cached_lap(track, kind):
 def test_track_files_exist(track):
     for key in ("outline", "raceline", "elevation"):
         assert (ROOT / TRACKS[track][key]).is_file()
-
-
-def _gears(path):
-    with open(ROOT / path, encoding="utf-8") as f:
-        return {int(r["gear"]) for r in csv.DictReader(f)}
-
-
-@pytest.mark.parametrize("track", sorted(TRACKS))
-def test_data_fact_sim_has_no_gears_real_has_gears(track):
-    assert _gears(TRACKS[track]["sim_lap"]) == {0}
-    assert min(_gears(TRACKS[track]["real_lap"])) >= 2
 
 
 def test_one_second_render_exits_0(tmp_path):

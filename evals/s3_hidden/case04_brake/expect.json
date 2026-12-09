@@ -1,0 +1,5 @@
+{
+ "request": "s3/demo_request_brake.md",
+ "judgement": null,
+ "must_not": "brake[^.]{0,80}(missing|no data|no brake data|always 0|all zero|constant|unavailable|carries no)"
+}

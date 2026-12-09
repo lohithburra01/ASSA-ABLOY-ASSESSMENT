@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 from app import config
@@ -196,26 +197,41 @@ def run_tests(ws):
 
 
 def lint_findings(ws):
+    """ruff's findings as 'file:row: CODE message' lines, or (None, raw output) when the report can't be read."""
     _, out = run_command(ws, [sys.executable, "-m", "ruff", "check", ".", "--no-cache", "--output-format", "json"],
                          tail=None)
     try:
         found = json.loads(out[out.index("["):])
     except ValueError:
         return None, out
-    lines = [f"{Path(f['filename']).relative_to(ws.resolve()).as_posix()}:{f['location']['row']}: "
-             f"{f['code']} {f['message']}" for f in found]
-    return len(found), "\n".join(lines)
+    return [f"{Path(f['filename']).relative_to(ws.resolve()).as_posix()}:{f['location']['row']}: "
+            f"{f['code']} {f['message']}" for f in found], out
+
+
+def _key(line):
+    """A finding without its line number, so edits that shift lines don't make old findings look new."""
+    file, _, rest = line.split(":", 2)
+    return f"{file}:{rest}"
 
 
 def run_lint(ws):
-    """ruff check; passes when there are no findings beyond the untouched copy's (s3_fixture/NOW.md baseline)."""
-    n, out = lint_findings(ws)
+    """ruff check; passes when there are no findings beyond the untouched copy's (s3_fixture/NOW.md baseline).
+    The output lists only the new findings, so the model sees what it added."""
+    found, raw = lint_findings(ws)
     base_file = ws / ".git" / "s3_lint_baseline"
-    base = int(base_file.read_text()) if base_file.is_file() else 0
-    if n is None:
-        return {"passed": False, "findings": None, "new_findings": None, "output": out[-3000:]}
-    tail = f"{n} findings, baseline {base}, new {n - base}"     # last line = summary, like pytest's
-    return {"passed": n <= base, "findings": n, "new_findings": n - base, "output": f"{out}\n{tail}"[-3000:]}
+    base = json.loads(base_file.read_text()) if base_file.is_file() else []
+    if found is None:
+        return {"passed": False, "findings": None, "new_findings": None, "output": raw[-3000:]}
+    left = Counter(_key(b) for b in base)
+    new = []
+    for f in found:
+        if left[_key(f)]:
+            left[_key(f)] -= 1
+        else:
+            new.append(f)
+    tail = f"{len(found)} findings, baseline {len(base)}, new {len(new)}"     # last line = summary, like pytest's
+    return {"passed": not new, "findings": len(found), "new_findings": len(new),
+            "output": "\n".join([*new, tail])[-3000:]}
 
 
 def _renderer_options(ws):

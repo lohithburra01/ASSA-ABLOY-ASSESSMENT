@@ -1,0 +1,5 @@
+{
+ "request": "s3/demo_request_throttle.md",
+ "judgement": "throttle[^.]{0,140}(\\[?0%?\\]?,? ?(or|and|/|,) ?\\[?100%?\\]?|binary|on/off|on-off|two (unique |distinct )?(values|levels)|only (two|2)|not a (true |real )?percentage|full or (off|zero)|100%? or 0%?)",
+ "must_not": null
+}

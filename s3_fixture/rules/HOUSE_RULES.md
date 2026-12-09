@@ -16,3 +16,4 @@ those parts of the pipeline are not in this micro-repo.
    (OPTIMAL LAP SCRIPTS/NOW.md lines 436-437; here: the frame from the 1-second preview)
 
 Coding standard: ruff with the config in `pyproject.toml`. Regression set: `tests/`.
+HUD layout and drawing style: `rules/HUD_LAYOUT.md`.

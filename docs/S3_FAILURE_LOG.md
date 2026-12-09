@@ -5,9 +5,67 @@ Same format as `docs/S1_FAILURE_LOG.md`: **what happened → why it matters → 
 - **Part B, build gaps:** holes in our own code (B entries).
 
 # Part A: AI mistakes
-(none yet: the real model starts in ticket 06)
+Found while running the demo request (`s3/demo_request.md`) live, 2026-12-09, ticket 06.
+
+## F1. The structured answers were refused by the provider — FIXED
+- **Seen:** `BadRequestError: Invalid schema for response_format 'Plan' ... 'required' ... including every key`.
+  OpenAI structured outputs (strict mode) needs every property listed as required, so a free-form dict
+  (`test_per_criterion: dict`) and a field with a default (`category = ""`) are refused.
+- **Why it matters:** every real run would end FAILED at the first structured step.
+- **Found:** the first real call. **Fix:** no dicts, no defaults: `test_per_criterion` is a list of
+  `{criterion, test}`; `category` is required ("" when in scope). **Proof:** all later runs parse.
+
+## F2. The model forgot what it had read, and re-read the renderer until it ran out of tool calls — FIXED
+- **Seen:** gpt-4o ESCALATED 3 times. The code step started a fresh conversation, so it read the 1,314-line
+  renderer again in 20-40-line pieces, and searched for the F1-repo file the request only cites
+  (`cache/hypo/_patterns.py`, 8 calls in one run). The 12-call limit ran out before the renderer changed.
+  The plan, also a fresh conversation, guessed a lap path (`real_lap_data.csv`) instead of the real one.
+- **Why it matters:** no run could finish; the fake path would also break the preview.
+- **Found:** the event list of each run (`code/list_files cache/hypo -> no such folder`, `stopped: tool-call
+  limit 12 reached`).
+- **Fix:** inspect, plan and code are one conversation (`seen` in the run state), so the plan uses the paths
+  the tools returned and the code step keeps what it read. The system prompt says: read narrowly, batch
+  independent calls, files cited from another repo are references. The plan must name real paths and only
+  the extra renderer options (the check sets track files, `--zoom`, `--out`, `--max-seconds`).
+- **Proof:** the plan names `data/laps/reference_2025_zandvoort_q.csv`; gpt-6.1-sol run below.
+
+## F3. gpt-4o and gpt-4.1 are too weak for this task; the model is now gpt-6.1-sol — FIXED
+- **Seen:** even with F2 fixed, gpt-4o and gpt-4.1 made one tool call per turn and ran out of calls (best:
+  `lift_gear.py` + tests, renderer unchanged). gpt-6.1-terra stopped at understand ("criteria unclear").
+- **Fix:** `S3_MODEL = openrouter/openai/gpt-6.1-sol`: highest Artificial Analysis Coding Agent Index of
+  the mid-price OpenAI models (52-54; 6.2 Sol 49, 6.1 Terra 48); OpenAI's GPT-6.1 Terra launch post names Sol
+  or Astra for "the most complex coding tasks". $2/$10 per M tokens on OpenRouter; Astra is 4-5x more.
+- **Proof:** run 6dda8823: REVIEW_REQUESTED, 156 s, $0.24, 30 tests pass, lint new 0, frame shows the overlay.
+
+## F4. The understand step refused the demo because it could not see the repo — FIXED
+- **Seen:** gpt-6.1-sol ESCALATED "needs network: ... no repository inspection tools are available to establish
+  that they [the laps] are present". The step judged scope from the request text alone.
+- **Why it matters:** a stronger model is more careful, so it refuses what it cannot verify.
+- **Fix:** code passes the repo's file list to understand (no AI tool call); the prompt says small open
+  details (threshold, colour, placement) are plan decisions, not reasons to escalate. The request now
+  defines "carries no information" (all values the same) and the preview (Zandvoort sim lap + its 2025 Q lap).
+- **Proof:** run 6dda8823 understand: "6 criteria, in scope: True".
+
+## F5. A run passed the checks with an option that did nothing — OPEN (ticket 07)
+- **Seen:** gpt-4.1 run: `--lift-compare` added to the argument parser only, no tests; tests, lint and preview
+  all passed and the run reached REVIEW_REQUESTED.
+- **Why it matters:** the checks prove "nothing broke", not "the request is done".
+- **Fix:** ticket 07's hidden tests check the request's contract (`lift_zones`, `gear_changes`,
+  `GearDataMissing`, the option drawing the overlay). Until then the reviewer sees the diff and the frame.
+
 
 # Part B: build gaps
+
+## B4. The lint report showed the old findings, not the new one (found 2026-12-09, ticket 06) — FIXED
+- **Seen:** `run_lint` printed the 14 baseline findings first; the model could not tell which finding it added
+  and edited the wrong lines three times.
+- **Fix:** the baseline stores the findings themselves (without line numbers, so shifted lines don't count as
+  new); the output lists only new findings. **Proof:** `test_run_lint_compares_with_the_baseline`.
+
+## B5. AI calls timed out at 10 s (found 2026-12-09, ticket 06) — FIXED
+- **Seen:** writing a module takes longer than S1's 10 s reply timeout. **Fix:** `S3_AI_TIMEOUT_SECONDS`
+  (120, config, no source) passed per call through `ai.complete(timeout=...)`. **Proof:** run 6dda8823: 18 AI calls,
+  135 s AI time in total, none timed out.
 
 ## B1. The agent's test run broke in its no-secrets environment (found 2026-12-08, ticket 02) — FIXED
 - **Seen:** `run_tests` in the run's workspace failed with `ModuleNotFoundError: No module named 'pydantic'`
@@ -37,3 +95,33 @@ Same format as `docs/S1_FAILURE_LOG.md`: **what happened → why it matters → 
 - **Found:** `test_run_lint_compares_with_the_baseline`.
 - **Fix:** the lint command reads ruff's full report; only the text shown to the model is shortened.
 - **Proof:** lint test passes; live run shows "14 findings, baseline 14, new 0".
+
+## E1. A hidden test asked for more than the request (found 2026-12-09, ticket 11) — FIXED
+- **Seen:** gear run 3 stopped correctly on the sim lap (no gear data) and drew nothing, but failed
+  `test_gear_csv_with_the_sim_lap_fails_clearly`, which wanted the word `GearDataMissing` in the renderer's
+  message. The request only says `gear_at` raises `GearDataMissing`; it says nothing about the message.
+- **Why it matters:** a failing hidden test must mean the agent failed (SWE-bench: hidden tests check the issue's
+  stated behaviour). This one marked a correct run as wrong.
+- **Fix:** the test checks only what the request states: non-zero exit and no video. `gear_at` raising
+  `GearDataMissing` is still tested at function level.
+- **Proof:** `tests/test_s3_hidden_cases.py` (reference passes; untouched repo fails the feature tests).
+
+## E2. The data-judgement keyword patterns missed correct findings (found 2026-12-09, ticket 11) — FIXED, LIMIT
+- **Seen:** 3 runs found the right data fact but the pattern did not match their wording: "gear column is
+  constantly 0", "a constant gear column of 0", "throttle contains exactly [0, 100]". A first gear pattern
+  also matched only because the agent echoed the request's word `GearDataMissing`.
+- **Why it matters:** a keyword check marks a correct run as a miss (or a lucky echo as a hit).
+- **Fix:** patterns per case in `evals/s3_hidden/<case>/expect.json`, written as "the value, then a constancy
+  word, then 0" (gear) and "only 0 and 100 in any form" (throttle); each is checked to match all 9 real runs and
+  to not match the request text alone.
+- **Limit:** free-text wording varies per run; a new wording can still be missed. The eval report (ticket 08)
+  states this; the S1 LLM judge may add a second opinion, never the pass/fail.
+
+## E3. Parallel demo runs were refused by OpenRouter (found 2026-12-09, ticket 11) — WORKED AROUND
+- **Seen:** `This request would exceed your available credits given your current in-flight requests` with
+  $12.67 left, when 3 runs ran at once. 4 runs ended FAILED with that reason.
+- **Why it matters:** runs fail for a billing reason, not an agent reason.
+- **Cause:** no output-token limit is sent, so each in-flight request reserves the model's maximum cost;
+  3 conversations at once went over the balance.
+- **Fix used:** reran with more credit and at most 3 runs in flight. A per-call output limit (config) would cut
+  the reservation; not added (harness unchanged in ticket 11).

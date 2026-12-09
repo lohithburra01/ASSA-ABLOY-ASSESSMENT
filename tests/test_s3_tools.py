@@ -143,6 +143,7 @@ def test_run_lint_compares_with_the_baseline(ws):
     try:
         r = json.loads(call(ws, "run_lint")[0])
         assert r["new_findings"] == 1 and r["passed"] is False and "lint_bad.py" in r["output"]
+        assert "raceline_video.py" not in r["output"]     # only the new finding is shown, not the baseline's
     finally:
         (ws / "lint_bad.py").unlink()
 
