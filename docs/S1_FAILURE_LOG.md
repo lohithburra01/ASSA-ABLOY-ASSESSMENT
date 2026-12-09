@@ -189,9 +189,11 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Fix (trust ticket 05, 2026-12-09):** clicking any decision locks all buttons and the note box at once; if the server refuses (not 202), they unlock and show why. The buttons also stay locked until the staff note has 5+ characters.
 - **Proof:** local Chrome check (stub AI, test DB): C11 card, buttons off with an empty note and with "ok", on with a real note; the typed note survived a 3-second queue redraw; right after clicking Reject all buttons and the box were disabled; the claim ended REJECTED with the note in the review step.
 
-## B15. Workflow panel shows "Reply to customer —" although the reply was sent (found live, 2026-12-08) — OPEN
+## B15. Workflow panel shows "Reply to customer —" although the reply was sent (found live, 2026-12-08) — FIXED
 - **What happened:** for staff-decided claims (credit, repair/replace, reject) the reply box stays empty in the claim workflow, while the customer portal shows the reply. The panel is not refreshed after the resume finishes.
-- **Fix:** open.
+- **Why it happened:** the panel stopped polling as soon as the state was final, but after a staff decision the reply step is written a moment after the final state.
+- **Fix (trust ticket 07, 2026-12-09):** the panel stops polling only when the state is final **and** a reply step exists.
+- **Proof:** local Chrome check (stub AI, test DB): staff Credit (C9), Repair / replace (C11) and Reject (C10) from the queue each ended with "Reply to customer: done", and clicking that box shows the reply text.
 
 ## F9. AI reply adds its own reason and a hidden control character on a staff rejection (found live, 2026-12-08) — FIXED
 - **What happened:** an older C7 staff-rejected reply says "it does not meet our warranty criteria" (no such reason was given; the prompt forbids other reasons) and contains character U+0001 after "accept it." (shows as a box).

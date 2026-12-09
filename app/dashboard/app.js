@@ -34,7 +34,9 @@ let selectedRun = null, selectedNode = null, runTimer = null, lastSent = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   $("send").addEventListener("click", send);
-  $("customer-picker").addEventListener("change", refreshMine);
+  $("customer-picker").addEventListener("change", () => {   // another customer: the "Claim sent" note isn't theirs
+    lastSent = null; fill($("send-note")); refreshMine();
+  });
   $("copy-run").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText(selectedRun || ""));
   showWho();
   const { data } = await api("GET", "/dashboard/data");
@@ -180,7 +182,10 @@ function selectRun(runId) {
     const r = await api("GET", `/refund-requests/${runId}`, null);
     if (r.status !== 200) { fill($("graph"), `Status not available (${r.status}).`); return; }
     renderRun(r.data);
-    if (FINISHED.includes(r.data.state)) clearInterval(runTimer);   // AWAITING_REVIEW keeps polling
+    // Stop only once the state is final AND the reply is written: after a staff decision the reply comes a
+    // moment later, and stopping early left "Reply to customer —" on screen (B15).
+    const replied = r.data.history.some((h) => h.step === "reply");
+    if (FINISHED.includes(r.data.state) && replied) clearInterval(runTimer);   // AWAITING_REVIEW keeps polling
   };
   tick();
   runTimer = setInterval(tick, 1000);
