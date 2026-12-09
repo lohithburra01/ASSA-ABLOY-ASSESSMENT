@@ -124,7 +124,8 @@ def review(s: RunState):
     # (LangGraph docs: human-in-the-loop / interrupts). The pause is saved in the checkpoint.
     answer = interrupt({"row": s["decision"]["row"]})
     action, staff = answer["action"], answer["staff"]
-    db.record_step(s["run_id"], "review", f"staff {staff}: {action}", row=s["decision"]["row"],
+    note = answer.get("note") or ""
+    db.record_step(s["run_id"], "review", f"staff {staff}: {action}. Note: {note}", row=s["decision"]["row"],
                    source=s["decision"]["source"])
     if action == "reject":
         db.finish_run(s["run_id"], "REJECTED", s["decision"]["row"])
@@ -233,7 +234,7 @@ def resume(run_id: str):
     r, _ = db.get_run(run_id)
     if snap.interrupts:          # paused for staff: continue only once staff have decided
         if r["review_action"]:
-            graph.invoke(Command(resume={"action": r["review_action"], "staff": r["reviewed_by"]}),
+            graph.invoke(Command(resume={"action": r["review_action"], "staff": r["reviewed_by"], "note": r["review_note"]}),
                          _cfg(run_id), durability="sync")
     elif snap.next:
         graph.invoke(None, _cfg(run_id), durability="sync")

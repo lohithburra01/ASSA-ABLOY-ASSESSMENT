@@ -183,9 +183,11 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Fix (trust ticket 01, 2026-12-08):** each claim records its invoice lines (`claim_lines`); row 3 now means "already credited in full" and counts real payments; the credit step re-checks under a per-invoice row lock (`SELECT ... FOR UPDATE`) before paying.
 - **Proof:** `tests/test_api_double_credit.py`: C2 sent twice -> second REJECTED row 3, one payment ($273); C8 credited by staff twice -> second REJECTED row 3 at credit time, one payment ($1,478); two C2 claims at once -> one payment (red without the lock). A repeat for part of a line (C1, 1 of 2) now goes to staff with the earlier SGR on the card (new row 14, trust ticket 02; `test_claim_for_the_2nd_of_2_units_...`). Both parts fixed.
 
-## B14. Staff decision buttons stay clickable after a decision (found live, 2026-12-08) — OPEN
+## B14. Staff decision buttons stay clickable after a decision (found live, 2026-12-08) — FIXED
 - **What happened:** after clicking Credit, the card showed "Decided: credit" but all three buttons stayed active for several seconds until the queue refreshed.
-- **Fix:** open.
+- **Why it happened:** the click sent the decision but never disabled the buttons; only the next queue redraw removed the card.
+- **Fix (trust ticket 05, 2026-12-09):** clicking any decision locks all buttons and the note box at once; if the server refuses (not 202), they unlock and show why. The buttons also stay locked until the staff note has 5+ characters.
+- **Proof:** local Chrome check (stub AI, test DB): C11 card, buttons off with an empty note and with "ok", on with a real note; the typed note survived a 3-second queue redraw; right after clicking Reject all buttons and the box were disabled; the claim ended REJECTED with the note in the review step.
 
 ## B15. Workflow panel shows "Reply to customer —" although the reply was sent (found live, 2026-12-08) — OPEN
 - **What happened:** for staff-decided claims (credit, repair/replace, reject) the reply box stays empty in the claim workflow, while the customer portal shows the reply. The panel is not refreshed after the resume finishes.
@@ -203,3 +205,9 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Why it happened:** the reply template and prompt had no closing line; only the AI sometimes added one.
 - **Fix (trust ticket 03, 2026-12-09):** the rejection template thanks the customer and ends with the contact line "If you have questions, please contact your Sales Representative or our Customer Service team." (ASSA ABLOY NZ returns policy R3 wording). The AI prompt says not to write a sign-off; code adds "Kind regards, ASSA ABLOY New Zealand" to every reply once, and cuts a sign-off the AI wrote anyway (only in the last two lines).
 - **Proof:** `tests/test_api_rejection_replies.py`: replies for REFUNDED, REJECTED, REJECTED_INVALID, CLOSED_REPAIR_REPLACE and FAILED all end with the sign-off exactly once; an AI reply ending "Best regards, ASSA ABLOY New Zealand" isn't doubled.
+
+## B16. Rejection reply says "on invoice (not identified)" (found in a local Chrome check, 2026-12-09) — FIXED
+- **What happened:** a staff rejection of C11 (no invoice found, answer key case 11) said "thank you for your claim for your goods on invoice (not identified)".
+- **Why it happened:** the code-only rejection template (trust ticket 03) always names the invoice; with no invoice the filler prints "(not identified)".
+- **Fix:** with no invoice, code drops "on invoice {invoice}" from the template before filling it.
+- **Proof:** `tests/test_api_rejection_replies.py::test_staff_rejection_of_a_claim_with_no_invoice_does_not_mention_a_missing_invoice`.

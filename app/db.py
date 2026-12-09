@@ -51,6 +51,7 @@ CREATE TABLE runs (
     review_deadline timestamptz,
     review_action text,          -- credit / reject / repair_replace, set once by staff
     reviewed_by text,
+    review_note text,            -- why staff decided (trust ticket 05); staff + audit only, never the customer
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE run_history (
@@ -434,13 +435,13 @@ def all_runs(customer_id=None, limit=200):
                          "ORDER BY r.created_at DESC LIMIT %s", args).fetchall()
 
 
-def claim_review(run_id, action, staff_id):
+def claim_review(run_id, action, staff_id, note):
     """One atomic UPDATE: only a waiting, undecided run can be decided, and only once."""
     with connect() as c:
-        return c.execute("UPDATE runs SET review_action = %s, reviewed_by = %s "
+        return c.execute("UPDATE runs SET review_action = %s, reviewed_by = %s, review_note = %s "
                          "WHERE id = %s AND state = 'AWAITING_REVIEW' AND review_action IS NULL "
                          "AND (%s <> 'credit' OR verified_amount > 0) RETURNING id",   # B11: no unverified credit
-                         (action, staff_id, run_id, action)).fetchone() is not None
+                         (action, staff_id, note, run_id, action)).fetchone() is not None
 
 
 def expire_reviews(now):

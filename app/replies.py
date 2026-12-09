@@ -104,7 +104,7 @@ def values(run, history) -> dict:
     """Every number in the reply comes from here (the database), never from the model."""
     claim = db.claim_details(run["id"])
     quote = " ".join(QUOTES[c] for c in (run["outcome_source"] or "").split("; ") if c in QUOTES)
-    if any(h["step"] == "review" and h["reason"].endswith(": reject") for h in history):
+    if run["review_action"] == "reject":
         quote = "Our team reviewed your claim and was not able to accept it."
     elif quote:
         quote = f'Our terms say: "{quote}"'          # a whole sentence, placed on its own (failure F4)
@@ -138,6 +138,8 @@ def write(run_id: str) -> str:
     run, history = db.get_run(run_id)
     state = run["state"]
     template = TEMPLATES[state]
+    if run["invoice_id"] is None:      # no invoice found: don't print "on invoice (not identified)" (seen live)
+        template = template.replace(" on invoice {invoice}", "")
     allowed = ", ".join("{" + p + "}" for p in sorted(ALLOWED[state])) or "none"
     required = ", ".join("{" + p + "}" for p in sorted(REQUIRED.get(state, ()))) or "none"
     kind = KIND.get(db.claim_details(run_id)["claim_type"] or "", "a claim")

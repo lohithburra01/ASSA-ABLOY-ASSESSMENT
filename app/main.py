@@ -3,11 +3,11 @@ import threading
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from app import config, db, logs, worker, workflow
 from app.s3agent import api as s3_api
@@ -61,6 +61,9 @@ def staff_reader(principal: Optional[str] = Header(None, alias="X-MS-CLIENT-PRIN
 
 class StaffDecision(BaseModel):
     action: Literal["credit", "reject", "repair_replace"]
+    # Why staff decided, 1-2 lines (ServiceNow: an incident can't be resolved without "Resolution notes").
+    # Kept for staff and the audit trail; never sent to the customer. Length limits: config, no source.
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
 
 
 @app.post("/refund-requests/{run_id}/decision", status_code=202)
@@ -68,7 +71,7 @@ def staff_decision(run_id: uuid.UUID, body: StaffDecision, background: Backgroun
                    staff_id: str = Depends(staff_identity)):
     if db.get_run(str(run_id)) is None:
         raise HTTPException(404, "unknown run id")
-    if not db.claim_review(str(run_id), body.action, staff_id):
+    if not db.claim_review(str(run_id), body.action, staff_id, body.note):
         raise HTTPException(409, "run is not waiting for a staff decision, or (credit) the code verified no amount")
     background.add_task(workflow.resume, str(run_id))
     return {"run_id": str(run_id), "action": body.action}
@@ -184,4 +187,6 @@ def status(run_id: uuid.UUID, _=Depends(staff_reader)):
                    "credit_nzd": float(run["outcome_amount"]) if run["outcome_amount"] is not None else None}
     return {"run_id": str(run["id"]), "state": run["state"], "outcome": outcome,
             "ai_usage": db.ai_usage(str(run["id"])), "ai_summary": run["ai_summary"], "reply": run["reply"],
+            "review": ({"action": run["review_action"], "by": run["reviewed_by"], "note": run["review_note"]}
+                       if run["review_action"] else None),
             "history": [{**h, "time": h["time"].isoformat()} for h in history]}

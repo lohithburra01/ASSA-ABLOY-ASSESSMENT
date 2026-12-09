@@ -90,7 +90,9 @@ async function refreshStaff() {
   const [q, all] = await Promise.all([api("GET", "/staff/queue"), api("GET", "/staff/claims")]);
   if (q.status !== 200) { fill($("staff-queue"), `Queue not available (${q.status}).`); return; }
   fill($("queue-count"), String(q.data.length));
-  fill($("staff-queue"), ...(q.data.length ? q.data.map(queueItem) : [el("p", { class: "mute" }, "Nothing waiting.")]));
+  // Don't redraw the queue under a staff member who is typing a note (it would drop the cursor).
+  const typing = document.activeElement && document.activeElement.classList.contains("staff-note");
+  if (!typing) fill($("staff-queue"), ...(q.data.length ? q.data.map(queueItem) : [el("p", { class: "mute" }, "Nothing waiting.")]));
   if (all.status === 200) {
     fill($("all-claims"), el("div", { class: "claims" }, ...all.data.map((c) =>
       el("div", { class: "claim" + (c.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(c.run_id) },
@@ -106,16 +108,43 @@ function stateChip(state) {
   return el("span", { class: cls }, state);
 }
 
+// Trust ticket 05: a decision needs a short note (ServiceNow "Resolution notes"). Notes typed so far and
+// decisions already sent survive the 3-second queue redraw.
+const NOTE_MIN = 5;
+const drafts = {}, sentDecision = {};
+
 function queueItem(q) {
-  const note = el("span", { class: "mute" });
+  const status = el("span", { class: "mute" });
+  const box = el("textarea", { class: "staff-note", rows: "2", maxlength: "500",
+                               placeholder: "Why? 1-2 lines for the audit trail (the customer never sees this)" });
+  box.value = drafts[q.run_id] || "";
+  box.addEventListener("click", (ev) => ev.stopPropagation());
+  const buttons = [];
+  const lock = () => {
+    const done = sentDecision[q.run_id];
+    for (const b of buttons) b.disabled = Boolean(done) || box.value.trim().length < NOTE_MIN;
+    box.disabled = Boolean(done);
+    if (done) fill(status, ` Decided: ${done}`);
+  };
+  box.addEventListener("input", () => { drafts[q.run_id] = box.value; lock(); });
   const decide = (action) => async (ev) => {
     ev.stopPropagation();
-    const r = await api("POST", `/refund-requests/${q.run_id}/decision`, { action }, LOCAL_STAFF);
-    fill(note, r.status === 202 ? ` Decided: ${action}` : ` Refused (${r.status}): ${r.data && r.data.detail}`);
+    sentDecision[q.run_id] = action;            // lock everything the moment one button is clicked (B14)
+    lock();
+    const r = await api("POST", `/refund-requests/${q.run_id}/decision`, { action, note: box.value.trim() }, LOCAL_STAFF);
+    if (r.status === 202) {
+      delete drafts[q.run_id];
+    } else {                                    // refused: unlock and say why
+      delete sentDecision[q.run_id];
+      lock();
+      const detail = r.data && r.data.detail;
+      fill(status, ` Refused (${r.status}): ${typeof detail === "string" ? detail : "a note of 5 to 500 characters is required"}`);
+    }
     selectRun(q.run_id);
     setTimeout(refreshStaff, 1500);
   };
-  return el("div", { class: "queue-item" + (q.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(q.run_id) },
+  const button = (attrs, label, action) => { const b = el("button", { ...attrs, onclick: decide(action) }, label); buttons.push(b); return b; };
+  const card = el("div", { class: "queue-item" + (q.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(q.run_id) },
     el("div", {}, el("b", {}, `${q.customer_id} · ${q.customer_name || "unknown customer"}`),
        el("span", { class: "mute" }, `  ·  sent here by rule row ${q.row} (${q.source || "no source"})`)),
     el("p", {}, "Message: ", q.message),
@@ -123,11 +152,14 @@ function queueItem(q) {
     ...(q.earlier_claims || []).map((e) => el("p", { class: "earlier" }, "Earlier claim on these goods: ",
        [e.sgr_number || "no SGR yet", e.credit_nzd != null ? `NZD ${e.credit_nzd.toFixed(2)}` : null,
         e.date.slice(0, 10), e.state].filter(Boolean).join(" · "))),
+    box,
     el("div", { class: "row" },
-       q.credit_nzd ? el("button", { onclick: decide("credit") }, `Credit NZD ${q.credit_nzd.toFixed(2)}`)
+       q.credit_nzd ? button({}, `Credit NZD ${q.credit_nzd.toFixed(2)}`, "credit")
                     : el("span", { class: "mute", title: "The code verified no invoice amount, so no credit can be issued" }, "No verified amount: "),
-       el("button", { class: "ghost", onclick: decide("repair_replace") }, "Repair / replace"),
-       el("button", { class: "bad", onclick: decide("reject") }, "Reject"), note));
+       button({ class: "ghost" }, "Repair / replace", "repair_replace"),
+       button({ class: "bad" }, "Reject", "reject"), status));
+  lock();
+  return card;
 }
 
 // ---------------------------------------------------------------- staff graph (prototype layout B)

@@ -31,7 +31,7 @@ def test_cases_7_and_8_wait_for_staff_and_credit_nothing():
 
 
 def decide_as(client, run_id, action, staff="S1"):
-    return client.post(f"/refund-requests/{run_id}/decision", json={"action": action},
+    return client.post(f"/refund-requests/{run_id}/decision", json={"action": action, "note": "Checked the claim against the invoice."},
                        headers={"Staff-Id": staff})
 
 
