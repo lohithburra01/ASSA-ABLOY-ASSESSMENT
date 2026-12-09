@@ -220,3 +220,26 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **How it was found:** live Chrome check on Azure; counted `.staff-note` boxes on the page (0) and compared with the server's file fetched with `cache: 'no-store'`.
 - **Fix:** `/dashboard`, `app.js` and `app.css` are sent with `Cache-Control: no-cache`: the browser checks the ETag with the server before reusing a copy (MDN, "HTTP caching": heuristic caching, `no-cache`).
 - **Proof:** `tests/test_api_dashboard.py::test_page_files_are_revalidated_so_a_deploy_never_leaves_old_javascript_running` (red before the fix: no cache-control header), then the live Chrome check after redeploy.
+
+## Known limits: what I would build next with more time
+Found by reviewing the expiry path (2026-12-09). Nothing here pays money wrongly; each is a gap in service to the customer or to staff.
+
+### L1. "We will reopen it" is promised but not built
+- **Now:** after 48 hours with no staff decision the claim becomes EXPIRED (`app/worker.py`, `config.REVIEW_HOURS`). The reply (`app/replies.py`, EXPIRED) tells the customer to contact the team "and we will reopen it", but there is no reopen action; staff get 409 on any decision for an expired claim.
+- **Next:** a staff "reopen" action that puts the claim back to AWAITING_REVIEW with a new deadline and an audit row, or change the reply to "please send the claim again".
+
+### L2. The customer sees two different messages for an expired claim
+- **Now:** My claims status says "our team will contact you" (`app/main.py`), the reply says "please contact ... our Customer Service team".
+- **Next:** one message, decided once, used in both places.
+
+### L3. A claim sent again after expiry starts from zero, and the wait can count against the customer
+- **Now:** EXPIRED claims are not "earlier claims" (`db.EARLIER`), so a new claim for the same goods runs through the rules as if new; staff do not see that it expired before. The time rules count from the order / delivery date, not from the first claim, so if the first claim waited 48h, a change-of-mind (14 days, R9) or damage (30 days, R3) claim sent again can now be rejected for lateness caused by our own delay.
+- **Next:** show expired earlier claims on the staff card (row 14 with "expired" label), and judge time limits from the date of the first claim on those goods.
+
+### L4. The expiry runs inside one app instance
+- **Now:** `app/worker.py` notes it assumes one instance; with several replicas each would need a lock.
+- **Next:** run expiry as one scheduled job (or take a database lock per run).
+
+### L5. Replies after a staff decision are generic: the customer is never told why
+- **Now:** the staff note is private (audit trail only) and is never given to the AI (`app/replies.py`: the AI sees only the kind of claim and one sentence per end state). A staff rejection is code's fixed text, "Our team reviewed your claim and was not able to accept it." Credit and repair/replace replies say what happens, not why. Safe (no invented reasons, failures F5, F9), but the customer gets no context.
+- **Next:** a second, customer-facing field next to the private note ("reason for the customer"), shown to staff as "the customer will read this". The reply inserts it as a slot filled by code, word for word, so the AI still cannot invent or change the reason. Keep the private note separate for the audit trail.
