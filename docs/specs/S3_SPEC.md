@@ -277,7 +277,8 @@ the signed-in Azure CLI for an Entra access token to the S3 API's scope (`az acc
 user's name in `X-MS-CLIENT-PRINCIPAL-NAME`. Locally, the `Reviewer` header names the reviewer.
 
 ### CLI
-`python -m s3 "<request>"` (or `@request.md`):
+`python -m s3` opens a `>` prompt: each line is one request (a fresh run, steps 1-3 below), then the
+prompt comes back; an empty line quits. `python -m s3 "<request>"` (or `@request.md`) runs one request:
 1. POST the request.
 2. Poll the run and print each step and tool call as it happens.
 3. On REVIEW_REQUESTED, print the summary, criteria, diff and checks, save and open the frame, then ask

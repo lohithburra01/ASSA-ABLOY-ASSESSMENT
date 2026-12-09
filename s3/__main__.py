@@ -1,4 +1,4 @@
-"""S3 CLI (spec "CLI"): `python -m s3 "<request>"` or `python -m s3 @request.md`.
+"""S3 CLI (spec "CLI"): `python -m s3` (a `>` prompt), `python -m s3 "<request>"` or `python -m s3 @request.md`.
 
 Posts the request to the S3 API, prints each step and tool call as it happens, then the review block.
 On REVIEW_REQUESTED it saves and opens the preview frame and asks `accept? y/n`; `show <run-id>` reprints a run.
@@ -126,26 +126,55 @@ def review(client, s, ask, open_file):
     return r["status"]
 
 
+def run_request(client, text, poll_seconds, ask, open_file):
+    """One request: post it, follow the steps, print the review block, ask accept y/n. Returns the end status."""
+    if text.startswith("@"):
+        with open(text[1:], encoding="utf-8") as f:
+            text = f.read()
+    r = client.post("/code-changes", json={"request": text}, headers={"Idempotency-Key": str(uuid.uuid4())})
+    r.raise_for_status()
+    run_id = r.json()["run_id"]
+    print(f"run {run_id}")
+    s = follow(client, run_id, poll_seconds)
+    _print_review(s)
+    return review(client, s, ask, open_file) if s["status"] == "REVIEW_REQUESTED" else s["status"]
+
+
+def prompt_loop(client, poll_seconds, ask, open_file):
+    """`python -m s3` with no request: a `>` prompt; each line is one request (a fresh run); empty line quits."""
+    try:
+        name = client.get("/me").raise_for_status().json().get("name")
+    except httpx.HTTPError:
+        name = None
+    where = "Azure" if SCOPE else BASE_URL
+    print(f"S3 code agent ({where})" + (f" - signed in as {name}" if name else ""))
+    print("Type a change request. Empty line to quit.")
+    while True:
+        try:
+            text = ask("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            text = ""
+        if not text:
+            return 0
+        run_request(client, text, poll_seconds, ask, open_file)
+        print()
+
+
 def main(argv=None, client=None, poll_seconds=1.0, ask=input, open_file=_open):
     p = argparse.ArgumentParser(prog="python -m s3", description="Ask the S3 code agent for a change.")
-    p.add_argument("request", nargs="+", help='the request text, @file.md, or "show <run-id>"')
+    p.add_argument("request", nargs="*",
+                   help='the request text, @file.md, or "show <run-id>"; none opens a prompt')
     a = p.parse_args(argv)
     client = client or httpx.Client(base_url=BASE_URL, timeout=HTTP_TIMEOUT_SECONDS, headers=bearer_headers(SCOPE))
 
+    if not a.request:
+        return prompt_loop(client, poll_seconds, ask, open_file)
     if a.request[0] == "show" and len(a.request) == 2:
         s = follow(client, a.request[1], poll_seconds)
+        _print_review(s)
+        status = review(client, s, ask, open_file) if s["status"] == "REVIEW_REQUESTED" else s["status"]
     else:
-        text = " ".join(a.request)
-        if text.startswith("@"):
-            with open(text[1:], encoding="utf-8") as f:
-                text = f.read()
-        r = client.post("/code-changes", json={"request": text}, headers={"Idempotency-Key": str(uuid.uuid4())})
-        r.raise_for_status()
-        run_id = r.json()["run_id"]
-        print(f"run {run_id}")
-        s = follow(client, run_id, poll_seconds)
-    _print_review(s)
-    status = review(client, s, ask, open_file) if s["status"] == "REVIEW_REQUESTED" else s["status"]
+        status = run_request(client, " ".join(a.request), poll_seconds, ask, open_file)
     return 0 if status in ("ACCEPTED", "REJECTED") else 1
 
 

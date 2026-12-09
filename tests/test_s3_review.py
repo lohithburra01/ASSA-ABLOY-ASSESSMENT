@@ -124,6 +124,24 @@ def test_cli_saves_and_opens_the_frame_asks_and_accepts(capsys, tmp_path, monkey
     assert "ACCEPTED" in out and "branch s3/" in out
 
 
+def test_cli_without_a_request_opens_a_prompt_runs_each_request_and_quits_on_an_empty_line(capsys, tmp_path,
+                                                                                        monkeypatch):
+    from s3 import __main__ as cli
+    monkeypatch.chdir(tmp_path)
+    answers = iter([REQUEST, "y", REQUEST, "n", ""])   # two requests (accept, reject), then quit
+    prompts = []
+
+    def ask(prompt):
+        prompts.append(prompt)
+        return next(answers)
+    code = cli.main([], client=TestClient(app), poll_seconds=0, ask=ask, open_file=lambda p: None)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert prompts == ["> ", "accept? y/n ", "> ", "accept? y/n ", "> "]
+    assert "Type a change request" in out
+    assert "ACCEPTED" in out and "REJECTED" in out and out.count("[understand]") == 2
+
+
 def test_cli_show_reprints_a_past_run(capsys):
     from s3 import __main__ as cli
     client = TestClient(app)
@@ -139,6 +157,7 @@ def test_cli_show_reprints_a_past_run(capsys):
 
 def test_cli_sends_an_azure_cli_token_only_when_a_scope_is_set():
     from types import SimpleNamespace
+
     from s3.__main__ import bearer_headers
     seen = []
 
