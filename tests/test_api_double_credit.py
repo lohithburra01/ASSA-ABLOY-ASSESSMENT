@@ -45,7 +45,7 @@ def test_same_fully_credited_claim_sent_twice_second_is_rejected_row_3_and_paid_
 
 
 def decide_as(client, run_id, action, staff="S1"):
-    return client.post(f"/refund-requests/{run_id}/decision", json={"action": action}, headers={"Staff-Id": staff})
+    return client.post(f"/refund-requests/{run_id}/decision", json={"action": action, "note": "Checked the claim against the invoice."}, headers={"Staff-Id": staff})
 
 
 def test_staff_credit_on_goods_credited_in_the_meantime_is_rejected_row_3_with_no_second_payment():

@@ -3,22 +3,21 @@
 | | Scenario | What it is | State |
 |---|---|---|---|
 | **Primary** | **S1 Workflow orchestration** | ASSA ABLOY New Zealand returns (SGR) + warranty claims. The AI reads a customer's message and proposes facts; code checks them against the invoice and applies ASSA ABLOY NZ's own published rules; a human decides anything unclear. | Built, evaluated, live on Azure |
-| **Secondary** | **S3 Code & test agent** | A small coding agent that does one real task on a micro-repo, validated by deterministic tests. | In progress (see `NOW.md`, S3 section) |
+| **Secondary** | **S3 Code & test agent** | A small coding agent that does one real task on a micro-repo, validated by deterministic tests. | In progress |
 
 **Live (S1):** https://assa-s1-app.mangobush-b1e1403b.northeurope.azurecontainerapps.io/dashboard (Microsoft sign-in) · API docs at `/docs`.
 
 ## Where everything is
 | PDF deliverable | File |
 |---|---|
-| Architecture + trust boundaries + data flow (V3) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
-| Evaluation report: baseline vs final, metrics, failed cases (V5, E5, E7) | [`docs/eval/EVAL_REPORT.md`](docs/eval/EVAL_REPORT.md) |
-| Cost report (V6, L3–L7) | [`docs/COST_REPORT.md`](docs/COST_REPORT.md) |
-| Security note (V7) | [`docs/SECURITY.md`](docs/SECURITY.md) |
-| Scaling, production changes, known limitations (D5, V8) | [`docs/PRODUCTION.md`](docs/PRODUCTION.md) |
-| Every mistake found while building (AI F1–F8, build B1–B12) | [`docs/S1_FAILURE_LOG.md`](docs/S1_FAILURE_LOG.md) |
+| Architecture + trust boundaries + data flow (V3) | [`docs/S1_ARCHITECTURE.md`](docs/S1_ARCHITECTURE.md) |
+| Evaluation report: baseline vs final, metrics, failed cases (V5, E5, E7) | [`docs/S1_EVALUATION.md`](docs/S1_EVALUATION.md) |
+| Cost report (V6, L3–L7) | [`docs/S1_COST_REPORT.md`](docs/S1_COST_REPORT.md) |
+| Security note (V7) | [`docs/S1_SECURITY.md`](docs/S1_SECURITY.md) |
+| Scaling, production changes, known limitations (D5, V8) | [`docs/S1_LIMITATIONS.md`](docs/S1_LIMITATIONS.md) |
+| Every mistake found while building (AI F1–F10, build B1–B17) | [`docs/S1_FAILURE_LOG.md`](docs/S1_FAILURE_LOG.md) |
 | Answer key: 19 cases with expected results | [`docs/S1_TEST_CASES.md`](docs/S1_TEST_CASES.md) |
 | Where the business rules come from (ASSA ABLOY NZ pages) | [`docs/S1_ASSA_RETURNS_SOURCES.md`](docs/S1_ASSA_RETURNS_SOURCES.md) |
-| Every PDF requirement with an ID | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) |
 
 ## Code map (S1)
 | Path | Does |
@@ -26,7 +25,7 @@
 | `app/main.py` | FastAPI: submit a claim, staff decision, status, dashboard endpoints |
 | `app/workflow.py` | LangGraph graph: validate → investigate → decide → review → credit → reply, saved in Postgres after every step |
 | `app/investigator.py` | The AI step: 2 tools (`find_invoices`, `get_invoice`), strict JSON output, tool-call + token budgets |
-| `app/nz_rules.py` | The rule table (13 rows + brand warranty table), each row with its source |
+| `app/nz_rules.py` | The rule table (14 rows + brand warranty table), each row with its source |
 | `app/db.py` | Postgres: claims, steps, AI calls, credits; re-checks every AI fact against the invoice |
 | `app/ai.py` | The one door to every model: LiteLLM, retries, tokens, latency, cost per call |
 | `app/credit_service.py` | Stand-in credit system with retries + backoff, idempotent per run |
@@ -35,7 +34,7 @@
 | `app/worker.py` | Background thread: resumes unfinished claims, expires reviews after 48 h |
 | `evals/` | Eval runner, held-out set, judge model + rubric, cost comparison |
 | `infra/` | `deploy.sh` (whole Azure environment from nothing; rerun = redeploy), `teardown.sh` |
-| `tests/` | 132 deterministic tests (stand-in AI, real Postgres) |
+| `tests/` | Deterministic tests (stand-in AI, real Postgres) |
 
 ## Prerequisites
 - Python 3.10, Docker Desktop (for local Postgres 16).
@@ -55,7 +54,7 @@ Send a claim on `/docs`: `POST /refund-requests` with header `Idempotency-Key` (
 
 ## Tests
 ```bash
-python -m pytest -q      # 132 tests; needs the Docker Postgres; always uses the stand-in AI (tests/conftest.py)
+python -m pytest -q      # needs the Docker Postgres; always uses the stand-in AI (tests/conftest.py)
 ```
 CI (`.github/workflows/tests.yml`) runs the same suite on every push against a Postgres 16 service container.
 
@@ -68,7 +67,7 @@ python -m evals.runner --ai real --no-judge --models baseline  --name COST_basel
 python -m evals.runner --ai real --no-judge --models optimized --name COST_optimized_real
 python -m evals.compare docs/eval/COST_baseline_real.json docs/eval/COST_optimized_real.json
 ```
-Each run writes `docs/eval/<name>.md` + `.json`. Exit code 0 only if every case passes all its runs (pass^k). Results and how each number is measured: [`docs/eval/EVAL_REPORT.md`](docs/eval/EVAL_REPORT.md).
+Each run writes `docs/eval/<name>.md` + `.json`. Exit code 0 only if every case passes all its runs (pass^k). Results and how each number is measured: [`docs/S1_EVALUATION.md`](docs/S1_EVALUATION.md).
 
 ## Deploy to Azure
 ```bash

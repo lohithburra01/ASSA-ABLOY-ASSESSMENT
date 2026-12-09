@@ -82,6 +82,10 @@ def test_each_row(p_kw, f_kw, row, outcome, source):
     d = run(p_kw, f_kw)
     assert (d.row, d.outcome) == (row, outcome)
     assert source in d.source
+    # Trust ticket 04: the "why" list ends at the deciding row; every check before it said "no".
+    assert d.checks[-1].row == row and d.checks[-1].answer == "yes"
+    assert all(c.answer == "no" for c in d.checks[:-1])
+    assert d.checks[-1].source == d.source
 
 
 # --- edges ---------------------------------------------------------------
@@ -172,3 +176,19 @@ def test_clearance_fault_is_still_a_warranty_claim():  # R2: statutory rights un
     d = run(dict(claim_type="warranty_fault", failed_part="mechanical"),
             dict(clearance=True, ordered_at=years_ago(1)))
     assert d.row == 7
+
+
+# --- trust ticket 04: the "why" checklist (Algorithm Charter for Aotearoa NZ: transparency) ----------
+
+def test_checks_follow_the_table_order_and_show_values_found_by_code():
+    d = run({}, dict(ordered_at=NOW - timedelta(days=22)))   # change of mind, 22 days after the order
+    assert [c.row for c in d.checks] == [1, 2, 3, 14, 4, 5, 6, 7, 8, 9, 10, 11]
+    last = d.checks[-1]
+    assert "2026-11-17" in last.value and "22 days ago" in last.value
+    assert d.checks[0].source == "AWS"
+
+
+def test_warranty_check_shows_the_period_and_its_end():
+    d = run(WARRANTY, dict(ordered_at=years_ago(11)))
+    last = d.checks[-1]
+    assert last.row == 6 and "120 months" in last.value and "Yale" in last.value

@@ -3,7 +3,7 @@
 This file is the answer key. The spec points here, so there is only one list.
 - **Clock is fixed:** 2026-12-09 09:00 UTC.
 - **Each case runs 3 times** and passes only if all 3 pass (pass^k, tau-bench, Yao et al. 2024).
-- **Rows** = the 13 decision-table rows in the spec (`app/nz_rules.py`).
+- **Rows** = the 14 decision-table rows (`app/nz_rules.py`).
 - **Rule sources:** codes R/W/X/O are rows in `docs/S1_ASSA_RETURNS_SOURCES.md` (ASSA ABLOY NZ's own SGR page, terms of sale and brand warranties). AWS = AI not sure or lost goods → human. PDF S1.8 = no double processing.
 - **Who wrote these cases:** Claude, from those rules and the PDF list. The PDF requires synthetic data (F7).
 - Same 19 case numbers and the same coverage as the earlier refund version.

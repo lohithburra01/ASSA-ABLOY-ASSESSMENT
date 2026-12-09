@@ -52,7 +52,7 @@ def test_every_end_state_gets_a_reply(monkeypatch):
     ends["REJECTED"] = submit(client, CASE3, "k-b")
     ends["REJECTED_INVALID"] = submit(client, {"customer_id": "C99", "message": "x"}, "k-c")
     repair = submit(client, CASE7, "k-d")
-    client.post(f"/refund-requests/{repair}/decision", json={"action": "repair_replace"}, headers={"Staff-Id": "S1"})
+    client.post(f"/refund-requests/{repair}/decision", json={"action": "repair_replace", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     ends["CLOSED_REPAIR_REPLACE"] = repair
     expired = submit(client, {**CASE7, "message": CASE7["message"] + " again"}, "k-e")
     monkeypatch.setattr(config, "CLOCK_OFFSET_HOURS", 49)

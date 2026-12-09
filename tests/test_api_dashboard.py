@@ -27,6 +27,15 @@ def test_page_is_served_with_a_same_origin_only_csp_and_has_both_halves():
         assert TestClient(app).get(f).status_code == 200
 
 
+def test_page_files_are_revalidated_so_a_deploy_never_leaves_old_javascript_running():
+    # B17: without Cache-Control the browser guessed the old app.js was still fresh after a deploy
+    # (MDN "HTTP caching": heuristic caching; "no-cache" = check with the server before reuse).
+    for f in ["/dashboard", "/dashboard/app.js", "/dashboard/app.css"]:
+        r = TestClient(app).get(f)
+        assert r.headers["cache-control"] == "no-cache"
+        assert r.headers.get("etag")                # revalidation is a cheap 304 when nothing changed
+
+
 def _report(name):
     import json
     from pathlib import Path
@@ -100,7 +109,7 @@ def test_staff_queue_lists_only_waiting_claims_newest_first_and_drops_a_decided_
     assert top["ai_summary"]
     assert top["waiting_since"]
 
-    client.post(f"/refund-requests/{second}/decision", json={"action": "reject"}, headers={"Staff-Id": "S1"})
+    client.post(f"/refund-requests/{second}/decision", json={"action": "reject", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     assert [c["run_id"] for c in client.get("/staff/queue", headers={"Staff-Id": "S1"}).json()] == [first]
 
 
@@ -113,7 +122,7 @@ def test_azure_mode_staff_identity_comes_only_from_the_platform_sign_in(monkeypa
     client = TestClient(app)
     run_id = submit(client, CASE8, "k-az")
     decide = lambda headers, action="reject": client.post(f"/refund-requests/{run_id}/decision",
-                                                         json={"action": action}, headers=headers)
+                                                         json={"action": action, "note": "Checked the claim against the invoice."}, headers=headers)
 
     assert decide({}).status_code == 401                                   # nobody signed in
     assert decide({"Staff-Id": "S1"}).status_code == 401                   # a typed staff id is not enough
@@ -122,7 +131,7 @@ def test_azure_mode_staff_identity_comes_only_from_the_platform_sign_in(monkeypa
 
     assert decide({**SIGNED_IN, "Staff-Id": "mallory"}).status_code == 202
     history = client.get(f"/refund-requests/{run_id}", headers=SIGNED_IN).json()["history"]
-    assert "staff alice@contoso.onmicrosoft.com: reject" in [h["reason"] for h in history]
+    assert any(h["reason"].startswith("staff alice@contoso.onmicrosoft.com: reject. Note: ") for h in history)
     assert decide(SIGNED_IN, "credit").status_code == 409                  # second decision refused
     assert client.get("/staff/queue", headers=SIGNED_IN).json() == []
 
@@ -130,9 +139,9 @@ def test_azure_mode_staff_identity_comes_only_from_the_platform_sign_in(monkeypa
 def test_local_mode_keeps_the_typed_staff_id():
     client = TestClient(app)
     run_id = submit(client, CASE8, "k-local")
-    r = client.post(f"/refund-requests/{run_id}/decision", json={"action": "reject"}, headers={"Staff-Id": "S1"})
+    r = client.post(f"/refund-requests/{run_id}/decision", json={"action": "reject", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     assert r.status_code == 202
-    assert client.post(f"/refund-requests/{run_id}/decision", json={"action": "reject"}).status_code == 422
+    assert client.post(f"/refund-requests/{run_id}/decision", json={"action": "reject", "note": "Checked the claim against the invoice."}).status_code == 422
 
 
 def test_my_claims_lists_only_that_customers_claims_in_customer_safe_form_newest_first():
@@ -188,7 +197,7 @@ def test_staff_can_only_credit_an_amount_the_code_verified():
     assert q[unsure]["credit_nzd"] is None
 
     staff = {"Staff-Id": "S1"}
-    r = client.post(f"/refund-requests/{unsure}/decision", json={"action": "credit"}, headers=staff)
+    r = client.post(f"/refund-requests/{unsure}/decision", json={"action": "credit", "note": "Checked the claim against the invoice."}, headers=staff)
     assert r.status_code == 409                   # no SGR for an unverified or $0 amount
     assert db.payments_for(unsure) == []
-    assert client.post(f"/refund-requests/{unsure}/decision", json={"action": "reject"}, headers=staff).status_code == 202
+    assert client.post(f"/refund-requests/{unsure}/decision", json={"action": "reject", "note": "Checked the claim against the invoice."}, headers=staff).status_code == 202

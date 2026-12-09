@@ -34,7 +34,9 @@ let selectedRun = null, selectedNode = null, runTimer = null, lastSent = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   $("send").addEventListener("click", send);
-  $("customer-picker").addEventListener("change", refreshMine);
+  $("customer-picker").addEventListener("change", () => {   // another customer: the "Claim sent" note isn't theirs
+    lastSent = null; fill($("send-note")); refreshMine();
+  });
   $("copy-run").addEventListener("click", () => navigator.clipboard && navigator.clipboard.writeText(selectedRun || ""));
   showWho();
   const { data } = await api("GET", "/dashboard/data");
@@ -90,7 +92,9 @@ async function refreshStaff() {
   const [q, all] = await Promise.all([api("GET", "/staff/queue"), api("GET", "/staff/claims")]);
   if (q.status !== 200) { fill($("staff-queue"), `Queue not available (${q.status}).`); return; }
   fill($("queue-count"), String(q.data.length));
-  fill($("staff-queue"), ...(q.data.length ? q.data.map(queueItem) : [el("p", { class: "mute" }, "Nothing waiting.")]));
+  // Don't redraw the queue under a staff member who is typing a note (it would drop the cursor).
+  const typing = document.activeElement && document.activeElement.classList.contains("staff-note");
+  if (!typing) fill($("staff-queue"), ...(q.data.length ? q.data.map(queueItem) : [el("p", { class: "mute" }, "Nothing waiting.")]));
   if (all.status === 200) {
     fill($("all-claims"), el("div", { class: "claims" }, ...all.data.map((c) =>
       el("div", { class: "claim" + (c.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(c.run_id) },
@@ -106,16 +110,43 @@ function stateChip(state) {
   return el("span", { class: cls }, state);
 }
 
+// Trust ticket 05: a decision needs a short note (ServiceNow "Resolution notes"). Notes typed so far and
+// decisions already sent survive the 3-second queue redraw.
+const NOTE_MIN = 5;
+const drafts = {}, sentDecision = {};
+
 function queueItem(q) {
-  const note = el("span", { class: "mute" });
+  const status = el("span", { class: "mute" });
+  const box = el("textarea", { class: "staff-note", rows: "2", maxlength: "500",
+                               placeholder: "Why? 1-2 lines for the audit trail (the customer never sees this)" });
+  box.value = drafts[q.run_id] || "";
+  box.addEventListener("click", (ev) => ev.stopPropagation());
+  const buttons = [];
+  const lock = () => {
+    const done = sentDecision[q.run_id];
+    for (const b of buttons) b.disabled = Boolean(done) || box.value.trim().length < NOTE_MIN;
+    box.disabled = Boolean(done);
+    if (done) fill(status, ` Decided: ${done}`);
+  };
+  box.addEventListener("input", () => { drafts[q.run_id] = box.value; lock(); });
   const decide = (action) => async (ev) => {
     ev.stopPropagation();
-    const r = await api("POST", `/refund-requests/${q.run_id}/decision`, { action }, LOCAL_STAFF);
-    fill(note, r.status === 202 ? ` Decided: ${action}` : ` Refused (${r.status}): ${r.data && r.data.detail}`);
+    sentDecision[q.run_id] = action;            // lock everything the moment one button is clicked (B14)
+    lock();
+    const r = await api("POST", `/refund-requests/${q.run_id}/decision`, { action, note: box.value.trim() }, LOCAL_STAFF);
+    if (r.status === 202) {
+      delete drafts[q.run_id];
+    } else {                                    // refused: unlock and say why
+      delete sentDecision[q.run_id];
+      lock();
+      const detail = r.data && r.data.detail;
+      fill(status, ` Refused (${r.status}): ${typeof detail === "string" ? detail : "a note of 5 to 500 characters is required"}`);
+    }
     selectRun(q.run_id);
     setTimeout(refreshStaff, 1500);
   };
-  return el("div", { class: "queue-item" + (q.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(q.run_id) },
+  const button = (attrs, label, action) => { const b = el("button", { ...attrs, onclick: decide(action) }, label); buttons.push(b); return b; };
+  const card = el("div", { class: "queue-item" + (q.run_id === selectedRun ? " sel" : ""), onclick: () => selectRun(q.run_id) },
     el("div", {}, el("b", {}, `${q.customer_id} · ${q.customer_name || "unknown customer"}`),
        el("span", { class: "mute" }, `  ·  sent here by rule row ${q.row} (${q.source || "no source"})`)),
     el("p", {}, "Message: ", q.message),
@@ -123,11 +154,14 @@ function queueItem(q) {
     ...(q.earlier_claims || []).map((e) => el("p", { class: "earlier" }, "Earlier claim on these goods: ",
        [e.sgr_number || "no SGR yet", e.credit_nzd != null ? `NZD ${e.credit_nzd.toFixed(2)}` : null,
         e.date.slice(0, 10), e.state].filter(Boolean).join(" · "))),
+    box,
     el("div", { class: "row" },
-       q.credit_nzd ? el("button", { onclick: decide("credit") }, `Credit NZD ${q.credit_nzd.toFixed(2)}`)
+       q.credit_nzd ? button({}, `Credit NZD ${q.credit_nzd.toFixed(2)}`, "credit")
                     : el("span", { class: "mute", title: "The code verified no invoice amount, so no credit can be issued" }, "No verified amount: "),
-       el("button", { class: "ghost", onclick: decide("repair_replace") }, "Repair / replace"),
-       el("button", { class: "bad", onclick: decide("reject") }, "Reject"), note));
+       button({ class: "ghost" }, "Repair / replace", "repair_replace"),
+       button({ class: "bad" }, "Reject", "reject"), status));
+  lock();
+  return card;
 }
 
 // ---------------------------------------------------------------- staff graph (prototype layout B)
@@ -148,7 +182,10 @@ function selectRun(runId) {
     const r = await api("GET", `/refund-requests/${runId}`, null);
     if (r.status !== 200) { fill($("graph"), `Status not available (${r.status}).`); return; }
     renderRun(r.data);
-    if (FINISHED.includes(r.data.state)) clearInterval(runTimer);   // AWAITING_REVIEW keeps polling
+    // Stop only once the state is final AND the reply is written: after a staff decision the reply comes a
+    // moment later, and stopping early left "Reply to customer —" on screen (B15).
+    const replied = r.data.history.some((h) => h.step === "reply");
+    if (FINISHED.includes(r.data.state) && replied) clearInterval(runTimer);   // AWAITING_REVIEW keeps polling
   };
   tick();
   runTimer = setInterval(tick, 1000);
@@ -189,6 +226,15 @@ function renderRun(run) {
     el("td", {}, el("pre", {}, s.reason)), el("td", {}, s.row ?? ""), el("td", {}, s.source ?? "")));
   const extra = [];
   if (selectedNode === "investigate" && run.ai_summary) extra.push(el("p", {}, el("b", {}, "AI summary: "), run.ai_summary));
+  if (selectedNode === "decide" && run.checks && run.checks.length) {
+    // Trust ticket 04: every check the rule table made, in order, ending at the row that decided.
+    extra.push(el("p", {}, el("b", {}, "Why: the checks the code made, in order")),
+      el("table", { class: "checks" },
+        el("tr", {}, ...["row", "question", "value found", "yes/no", "source"].map((h) => el("th", {}, h))),
+        ...run.checks.map((c) => el("tr", { class: c.answer === "yes" ? "hit" : "" },
+          el("td", {}, c.row), el("td", {}, c.question), el("td", {}, c.value),
+          el("td", {}, c.answer), el("td", {}, c.source)))));
+  }
   if (selectedNode === "reply" && run.reply) extra.push(el("div", { class: "reply" }, run.reply));
   fill($("node-detail"),
     steps.length ? el("table", {}, el("tr", {}, ...["time", "step", "what happened", "row", "source"].map((h) => el("th", {}, h))), ...rows)

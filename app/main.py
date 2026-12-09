@@ -1,13 +1,14 @@
 """Request API: submit a return / warranty claim (ASSA ABLOY NZ), read its status. Open http://localhost:8000/docs to click through."""
 import threading
+import unicodedata
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field, StringConstraints
 
 from app import config, db, logs, worker, workflow
 from app.s3agent import api as s3_api
@@ -61,6 +62,9 @@ def staff_reader(principal: Optional[str] = Header(None, alias="X-MS-CLIENT-PRIN
 
 class StaffDecision(BaseModel):
     action: Literal["credit", "reject", "repair_replace"]
+    # Why staff decided, 1-2 lines (ServiceNow: an incident can't be resolved without "Resolution notes").
+    # Kept for staff and the audit trail; never sent to the customer. Length limits: config, no source.
+    note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)]
 
 
 @app.post("/refund-requests/{run_id}/decision", status_code=202)
@@ -68,7 +72,7 @@ def staff_decision(run_id: uuid.UUID, body: StaffDecision, background: Backgroun
                    staff_id: str = Depends(staff_identity)):
     if db.get_run(str(run_id)) is None:
         raise HTTPException(404, "unknown run id")
-    if not db.claim_review(str(run_id), body.action, staff_id):
+    if not db.claim_review(str(run_id), body.action, staff_id, body.note):
         raise HTTPException(409, "run is not waiting for a staff decision, or (credit) the code verified no amount")
     background.add_task(workflow.resume, str(run_id))
     return {"run_id": str(run_id), "action": body.action}
@@ -82,7 +86,10 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'se
 
 
 def _page_file(name, media_type):
-    return FileResponse(DASHBOARD / name, media_type=media_type, headers={"Content-Security-Policy": CSP})
+    # no-cache: the browser checks the ETag before reusing a copy, so a deploy never leaves old JS running
+    # (MDN "HTTP caching": without Cache-Control browsers guess freshness from Last-Modified).
+    return FileResponse(DASHBOARD / name, media_type=media_type,
+                        headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
 
 
 @app.get("/dashboard", include_in_schema=False)
@@ -171,6 +178,46 @@ def staff_all_claims(_=Depends(staff_reader)):
             for r in db.all_runs()]
 
 
+# ---- trust ticket 06: staff decisions export ----------------------------------------------------
+_MD_INLINE = str.maketrans({ch: "\\" + ch for ch in "\\`*_[]<>"})
+
+
+def _md_text(text):
+    """Customer / AI / staff text as one inert Markdown line: control characters and line breaks become spaces,
+    inline markup characters get a backslash (CommonMark spec, "Backslash escapes")."""
+    text = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in (text or ""))
+    return " ".join(text.split()).translate(_MD_INLINE) or "(none)"
+
+
+def _decision_md(r):
+    when = r["reviewed_at"].strftime("%Y-%m-%d %H:%M UTC") if r["reviewed_at"] else "unknown"
+    out = [f"## {when} · {r['customer_id']} · {r['review_action']}", "",
+           f"- **Claim:** `{r['id']}` (sent {r['created_at'].strftime('%Y-%m-%d %H:%M UTC')}, now {r['state']})",
+           f"- **Customer:** {r['customer_id']} {_md_text(r['customer_name'])}",
+           f"- **Message:** {_md_text(r['message'])}",
+           f"- **AI summary:** {_md_text(r['ai_summary'])}",
+           f"- **Sent to staff by:** row {r['staff_row']} ({_md_text(r['staff_source'])}): {_md_text(r['staff_reason'])}",
+           "- **Code's checks:**"]
+    out += [f"  {i}. Row {c['row']}: {_md_text(c['question'])} → {_md_text(c['value'])}: **{c['answer']}** "
+            f"({_md_text(c['source'])})" for i, c in enumerate(r["checks"] or [], 1)] or ["  (none recorded)"]
+    out += [f"- **Staff action:** {r['review_action']}",
+            f"- **Note:** {_md_text(r['review_note'])}",
+            f"- **Decided by:** {_md_text(r['reviewed_by'])}", ""]
+    return out
+
+
+@app.get("/staff/decisions.md")
+def staff_decisions_md(_=Depends(staff_reader)):
+    """Every staff decision in one file, newest first: the data a later learning loop would read."""
+    rows = db.staff_decisions()
+    lines = ["# Staff decisions, ASSA ABLOY NZ returns and warranty claims", "",
+             f"{len(rows)} staff decision(s), newest first. Internal: staff and audit only.", ""]
+    for r in rows:
+        lines += _decision_md(r)
+    return Response("\n".join(lines), media_type="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="staff-decisions.md"'})
+
+
 @app.get("/refund-requests/{run_id}")
 def status(run_id: uuid.UUID, _=Depends(staff_reader)):
     found = db.get_run(str(run_id))
@@ -184,4 +231,7 @@ def status(run_id: uuid.UUID, _=Depends(staff_reader)):
                    "credit_nzd": float(run["outcome_amount"]) if run["outcome_amount"] is not None else None}
     return {"run_id": str(run["id"]), "state": run["state"], "outcome": outcome,
             "ai_usage": db.ai_usage(str(run["id"])), "ai_summary": run["ai_summary"], "reply": run["reply"],
+            "checks": run["checks"] or [],
+            "review": ({"action": run["review_action"], "by": run["reviewed_by"], "note": run["review_note"]}
+                       if run["review_action"] else None),
             "history": [{**h, "time": h["time"].isoformat()} for h in history]}

@@ -73,12 +73,25 @@ def test_staff_rejection_says_our_team_reviewed_it_and_gives_no_invented_reason(
     client = TestClient(app)
     run = submit(client, CASE7, "k-7")
     assert status(client, run)["state"] == "AWAITING_REVIEW"
-    client.post(f"/refund-requests/{run}/decision", json={"action": "reject"}, headers={"Staff-Id": "S1"})
+    client.post(f"/refund-requests/{run}/decision", json={"action": "reject", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     s = status(client, run)
     assert s["state"] == "REJECTED"
     assert run not in calls
     assert "Our team reviewed your claim and was not able to accept it." in s["reply"]
     assert "criteria" not in s["reply"]                     # F9: the invented reason
+    assert CONTACT in s["reply"] and s["reply"].endswith(SIGN_OFF)
+
+
+def test_staff_rejection_of_a_claim_with_no_invoice_does_not_mention_a_missing_invoice():
+    client = TestClient(app)       # answer key case 11: C11 names C8's invoice, so no invoice is found
+    run = submit(client, {"customer_id": "C11", "message": "Credit invoice 5014 please, the panic bolt was damaged."},
+                 "k-11")
+    assert status(client, run)["state"] == "AWAITING_REVIEW"
+    client.post(f"/refund-requests/{run}/decision", json={"action": "reject", "note": "Invoice 5014 is not theirs."},
+                headers={"Staff-Id": "S1"})
+    s = status(client, run)
+    assert s["state"] == "REJECTED"
+    assert "invoice" not in s["reply"].lower() and "not identified" not in s["reply"]
     assert CONTACT in s["reply"] and s["reply"].endswith(SIGN_OFF)
 
 
@@ -107,7 +120,7 @@ def test_every_end_state_reply_ends_with_the_sign_off_exactly_once(monkeypatch):
     runs = [submit(client, CASE1, "k-a"), submit(client, CASE3, "k-b"),
             submit(client, {"customer_id": "C99", "message": "x"}, "k-c")]
     repair = submit(client, CASE7, "k-d")
-    client.post(f"/refund-requests/{repair}/decision", json={"action": "repair_replace"}, headers={"Staff-Id": "S1"})
+    client.post(f"/refund-requests/{repair}/decision", json={"action": "repair_replace", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     runs.append(repair)
     monkeypatch.setattr(config, "CREDIT_DOWN_TIMES", -1)
     runs.append(submit(client, {"customer_id": "C2", "message": "The four CY110 cylinders we ordered last week, "

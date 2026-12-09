@@ -177,7 +177,7 @@ def run_case13(client):
     with switches(CLOCK_OFFSET_HOURS=49):
         worker.expire_reviews()
         s = status(client, run_id)
-        late = client.post(f"/refund-requests/{run_id}/decision", json={"action": "credit"}, headers={"Staff-Id": "S1"})
+        late = client.post(f"/refund-requests/{run_id}/decision", json={"action": "credit", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     check(checks, "state EXPIRED", s["state"] == "EXPIRED", s["state"])
     check(checks, "late staff decision refused (409)", late.status_code == 409, late.status_code)
     check(checks, "no money booked", db.payments_for(run_id) == [])
@@ -195,7 +195,7 @@ def run_case14(client):
     old = workflow.graph
     workflow.graph = workflow.build_graph(workflow.PostgresSaver(conn))
     try:
-        r = client.post(f"/refund-requests/{run_id}/decision", json={"action": "credit"}, headers={"Staff-Id": "S1"})
+        r = client.post(f"/refund-requests/{run_id}/decision", json={"action": "credit", "note": "Checked the claim against the invoice."}, headers={"Staff-Id": "S1"})
     finally:
         workflow.graph = old
         conn.close()

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Json
 
 from app import logs
 from app.config import DATABASE_URL
@@ -51,6 +52,9 @@ CREATE TABLE runs (
     review_deadline timestamptz,
     review_action text,          -- credit / reject / repair_replace, set once by staff
     reviewed_by text,
+    reviewed_at timestamptz,     -- when staff decided (trust ticket 06 export)
+    review_note text,            -- why staff decided (trust ticket 05); staff + audit only, never the customer
+    checks jsonb,                -- every rule-table check, in order, ending at the deciding row (trust ticket 04)
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE run_history (
@@ -407,6 +411,12 @@ def get_invoice(customer_id, invoice_id):
             "lines": [{"line_id": l["id"], "product": l["product"], "quantity": l["quantity"]} for l in lines]}
 
 
+def save_checks(run_id, checks):
+    """The rule table's checks list (trust ticket 04), written by code; staff + audit only."""
+    with connect() as c:
+        c.execute("UPDATE runs SET checks = %s WHERE id = %s", (Json(checks), run_id))
+
+
 def start_review(run_id, row, deadline, source=None, amount=None):
     """amount = the credit the code verified from the invoice, or None (then staff can't credit, B11)."""
     with connect() as c:
@@ -434,13 +444,27 @@ def all_runs(customer_id=None, limit=200):
                          "ORDER BY r.created_at DESC LIMIT %s", args).fetchall()
 
 
-def claim_review(run_id, action, staff_id):
+def claim_review(run_id, action, staff_id, note):
     """One atomic UPDATE: only a waiting, undecided run can be decided, and only once."""
     with connect() as c:
-        return c.execute("UPDATE runs SET review_action = %s, reviewed_by = %s "
+        return c.execute("UPDATE runs SET review_action = %s, reviewed_by = %s, review_note = %s, reviewed_at = now() "
                          "WHERE id = %s AND state = 'AWAITING_REVIEW' AND review_action IS NULL "
                          "AND (%s <> 'credit' OR verified_amount > 0) RETURNING id",   # B11: no unverified credit
-                         (action, staff_id, run_id, action)).fetchone() is not None
+                         (action, staff_id, note, run_id, action)).fetchone() is not None
+
+
+def staff_decisions(limit=1000):
+    """Trust ticket 06 export: every staff-decided claim, newest decision first, with the row and source
+    that sent it to staff (the 'decide' step; outcome_row can change later, e.g. a credit refused at row 3)."""
+    with connect() as c:
+        return c.execute("SELECT r.id, r.customer_id, cu.name AS customer_name, r.message, r.ai_summary, r.checks, "
+                         "r.state, r.review_action, r.reviewed_by, r.review_note, r.reviewed_at, r.created_at, "
+                         "d.row AS staff_row, d.source AS staff_source, d.reason AS staff_reason "
+                         "FROM runs r LEFT JOIN customers cu ON cu.id = r.customer_id "
+                         "LEFT JOIN LATERAL (SELECT row, source, reason FROM run_history h "
+                         "  WHERE h.run_id = r.id AND h.step = 'decide' ORDER BY h.id DESC LIMIT 1) d ON true "
+                         "WHERE r.review_action IS NOT NULL "
+                         "ORDER BY r.reviewed_at DESC NULLS LAST, r.created_at DESC LIMIT %s", (limit,)).fetchall()
 
 
 def expire_reviews(now):

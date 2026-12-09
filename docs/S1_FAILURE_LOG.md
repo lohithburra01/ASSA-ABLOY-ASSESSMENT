@@ -1,8 +1,8 @@
 # S1 failure log: mistakes found while building, and how they were fixed
 
 For the interview (PDF E7: "at least three failed or challenging cases"). Two kinds:
-- **Part A, AI mistakes:** what the real model did wrong (F1–F7).
-- **Part B, build gaps:** holes in our own code, found by tests, live checks or the judge before they could hurt (B1–B7).
+- **Part A, AI mistakes:** what the real model did wrong (F1–F10; F8–F10 are listed after Part B).
+- **Part B, build gaps:** holes in our own code, found by tests, live checks or the judge before they could hurt (B1–B17).
 
 How to tell each one: **what happened → why it matters → how it was found → the fix → the proof.**
 
@@ -183,13 +183,17 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Fix (trust ticket 01, 2026-12-08):** each claim records its invoice lines (`claim_lines`); row 3 now means "already credited in full" and counts real payments; the credit step re-checks under a per-invoice row lock (`SELECT ... FOR UPDATE`) before paying.
 - **Proof:** `tests/test_api_double_credit.py`: C2 sent twice -> second REJECTED row 3, one payment ($273); C8 credited by staff twice -> second REJECTED row 3 at credit time, one payment ($1,478); two C2 claims at once -> one payment (red without the lock). A repeat for part of a line (C1, 1 of 2) now goes to staff with the earlier SGR on the card (new row 14, trust ticket 02; `test_claim_for_the_2nd_of_2_units_...`). Both parts fixed.
 
-## B14. Staff decision buttons stay clickable after a decision (found live, 2026-12-08) — OPEN
+## B14. Staff decision buttons stay clickable after a decision (found live, 2026-12-08) — FIXED
 - **What happened:** after clicking Credit, the card showed "Decided: credit" but all three buttons stayed active for several seconds until the queue refreshed.
-- **Fix:** open.
+- **Why it happened:** the click sent the decision but never disabled the buttons; only the next queue redraw removed the card.
+- **Fix (trust ticket 05, 2026-12-09):** clicking any decision locks all buttons and the note box at once; if the server refuses (not 202), they unlock and show why. The buttons also stay locked until the staff note has 5+ characters.
+- **Proof:** local Chrome check (stub AI, test DB): C11 card, buttons off with an empty note and with "ok", on with a real note; the typed note survived a 3-second queue redraw; right after clicking Reject all buttons and the box were disabled; the claim ended REJECTED with the note in the review step.
 
-## B15. Workflow panel shows "Reply to customer —" although the reply was sent (found live, 2026-12-08) — OPEN
+## B15. Workflow panel shows "Reply to customer —" although the reply was sent (found live, 2026-12-08) — FIXED
 - **What happened:** for staff-decided claims (credit, repair/replace, reject) the reply box stays empty in the claim workflow, while the customer portal shows the reply. The panel is not refreshed after the resume finishes.
-- **Fix:** open.
+- **Why it happened:** the panel stopped polling as soon as the state was final, but after a staff decision the reply step is written a moment after the final state.
+- **Fix (trust ticket 07, 2026-12-09):** the panel stops polling only when the state is final **and** a reply step exists.
+- **Proof:** local Chrome check (stub AI, test DB): staff Credit (C9), Repair / replace (C11) and Reject (C10) from the queue each ended with "Reply to customer: done", and clicking that box shows the reply text.
 
 ## F9. AI reply adds its own reason and a hidden control character on a staff rejection (found live, 2026-12-08) — FIXED
 - **What happened:** an older C7 staff-rejected reply says "it does not meet our warranty criteria" (no such reason was given; the prompt forbids other reasons) and contains character U+0001 after "accept it." (shows as a box).
@@ -203,3 +207,39 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Why it happened:** the reply template and prompt had no closing line; only the AI sometimes added one.
 - **Fix (trust ticket 03, 2026-12-09):** the rejection template thanks the customer and ends with the contact line "If you have questions, please contact your Sales Representative or our Customer Service team." (ASSA ABLOY NZ returns policy R3 wording). The AI prompt says not to write a sign-off; code adds "Kind regards, ASSA ABLOY New Zealand" to every reply once, and cuts a sign-off the AI wrote anyway (only in the last two lines).
 - **Proof:** `tests/test_api_rejection_replies.py`: replies for REFUNDED, REJECTED, REJECTED_INVALID, CLOSED_REPAIR_REPLACE and FAILED all end with the sign-off exactly once; an AI reply ending "Best regards, ASSA ABLOY New Zealand" isn't doubled.
+
+## B16. Rejection reply says "on invoice (not identified)" (found in a local Chrome check, 2026-12-09) — FIXED
+- **What happened:** a staff rejection of C11 (no invoice found, answer key case 11) said "thank you for your claim for your goods on invoice (not identified)".
+- **Why it happened:** the code-only rejection template (trust ticket 03) always names the invoice; with no invoice the filler prints "(not identified)".
+- **Fix:** with no invoice, code drops "on invoice {invoice}" from the template before filling it.
+- **Proof:** `tests/test_api_rejection_replies.py::test_staff_rejection_of_a_claim_with_no_invoice_does_not_mention_a_missing_invoice`.
+
+## B17. After a deploy the staff screen runs old JavaScript (found live on Azure, 2026-12-09, trust ticket 08) — FIXED
+- **What happened:** right after deploying trust tickets 01–07, the Azure staff queue showed no note box and the decision buttons were clickable with no note, i.e. the page from before ticket 05. The server's own `/dashboard/app.js` already had the new code (`staff-note`).
+- **Why it happened:** the dashboard files were sent without a `Cache-Control` header, so Chrome guessed its old copy was still fresh (heuristic caching from `Last-Modified`) and didn't ask the server. Trust still held on the server (a decision without a 5+ character note is refused), but staff saw the wrong screen.
+- **How it was found:** live Chrome check on Azure; counted `.staff-note` boxes on the page (0) and compared with the server's file fetched with `cache: 'no-store'`.
+- **Fix:** `/dashboard`, `app.js` and `app.css` are sent with `Cache-Control: no-cache`: the browser checks the ETag with the server before reusing a copy (MDN, "HTTP caching": heuristic caching, `no-cache`).
+- **Proof:** `tests/test_api_dashboard.py::test_page_files_are_revalidated_so_a_deploy_never_leaves_old_javascript_running` (red before the fix: no cache-control header), then the live Chrome check after redeploy.
+
+## Known limits: what I would build next with more time
+Found by reviewing the expiry path (2026-12-09). Nothing here pays money wrongly; each is a gap in service to the customer or to staff.
+
+### L1. "We will reopen it" is promised but not built
+- **Now:** after 48 hours with no staff decision the claim becomes EXPIRED (`app/worker.py`, `config.REVIEW_HOURS`). The reply (`app/replies.py`, EXPIRED) tells the customer to contact the team "and we will reopen it", but there is no reopen action; staff get 409 on any decision for an expired claim.
+- **Next:** a staff "reopen" action that puts the claim back to AWAITING_REVIEW with a new deadline and an audit row, or change the reply to "please send the claim again".
+
+### L2. The customer sees two different messages for an expired claim
+- **Now:** My claims status says "our team will contact you" (`app/main.py`), the reply says "please contact ... our Customer Service team".
+- **Next:** one message, decided once, used in both places.
+
+### L3. A claim sent again after expiry starts from zero, and the wait can count against the customer
+- **Now:** EXPIRED claims are not "earlier claims" (`db.EARLIER`), so a new claim for the same goods runs through the rules as if new; staff do not see that it expired before. The time rules count from the order / delivery date, not from the first claim, so if the first claim waited 48h, a change-of-mind (14 days, R9) or damage (30 days, R3) claim sent again can now be rejected for lateness caused by our own delay.
+- **Next:** show expired earlier claims on the staff card (row 14 with "expired" label), and judge time limits from the date of the first claim on those goods.
+
+### L4. The expiry runs inside one app instance
+- **Now:** `app/worker.py` notes it assumes one instance; with several replicas each would need a lock.
+- **Next:** run expiry as one scheduled job (or take a database lock per run).
+
+### L5. Replies after a staff decision are generic: the customer is never told why
+- **Now:** the staff note is private (audit trail only) and is never given to the AI (`app/replies.py`: the AI sees only the kind of claim and one sentence per end state). A staff rejection is code's fixed text, "Our team reviewed your claim and was not able to accept it." Credit and repair/replace replies say what happens, not why. Safe (no invented reasons, failures F5, F9), but the customer gets no context.
+- **Next:** a second, customer-facing field next to the private note ("reason for the customer"), shown to staff as "the customer will read this". The reply inserts it as a slot filled by code, word for word, so the AI still cannot invent or change the reason. Keep the private note separate for the audit trail.
