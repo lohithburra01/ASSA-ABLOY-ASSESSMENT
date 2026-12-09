@@ -135,3 +135,22 @@ def test_cli_show_reprints_a_past_run(capsys):
     for step in ("understand", "inspect", "plan", "code", "check", "review", "review_decision"):
         assert f"[{step}]" in out
     assert "edit_file(" in out and "REJECTED" in out and "Reviewer: ana" in out
+
+
+def test_cli_sends_an_azure_cli_token_only_when_a_scope_is_set():
+    from types import SimpleNamespace
+    from s3.__main__ import bearer_headers
+    seen = []
+
+    def fake_run(args, **_):
+        seen.append(args)
+        return SimpleNamespace(returncode=0, stdout="tok123\n", stderr="")
+    assert bearer_headers(None, run=fake_run) == {} and seen == []
+    assert bearer_headers("api://x/user_impersonation", run=fake_run) == {"Authorization": "Bearer tok123"}
+    assert seen[0][1:5] == ["account", "get-access-token", "--scope", "api://x/user_impersonation"]
+
+
+def test_s3_app_serves_only_s3_routes():
+    from app.s3_main import app as s3_app
+    assert set(s3_app.openapi()["paths"]) == {"/code-changes", "/code-changes/{run_id}", "/code-changes/{run_id}/frame.png",
+                     "/code-changes/{run_id}/review", "/me"}

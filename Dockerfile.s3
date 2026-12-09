@@ -1,0 +1,12 @@
+# S3 code agent image: its own Container App, separate from S1 (infra/deploy_s3.sh).
+# Source: learn.microsoft.com/azure/container-apps/quickstart-code-to-cloud (ACR build + containerapp).
+FROM python:3.10-slim
+WORKDIR /srv
+# each run is a git copy of s3_fixture/ and an accepted run ends in a commit (spec "Run workspace")
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+COPY s3_fixture ./s3_fixture
+EXPOSE 8000
+CMD ["uvicorn", "app.s3_main:app", "--host", "0.0.0.0", "--port", "8000"]

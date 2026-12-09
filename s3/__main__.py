@@ -3,11 +3,15 @@
 Posts the request to the S3 API, prints each step and tool call as it happens, then the review block.
 On REVIEW_REQUESTED it saves and opens the preview frame and asks `accept? y/n`; `show <run-id>` reprints a run.
 Base URL: env S3_BASE_URL (default: the local server on port 8001). Local mode sends the OS user as `Reviewer`;
-on Azure the server takes the reviewer from Microsoft sign-in instead.
+on Azure the server takes the reviewer from Microsoft sign-in instead: with env S3_SCOPE set (printed by
+infra/deploy_s3.sh) the CLI asks the signed-in Azure CLI for an access token to that scope and sends it as
+`Authorization: Bearer` (learn.microsoft.com/cli/azure/account#az-account-get-access-token). No token is stored.
 """
 import argparse
 import getpass
 import os
+import shutil
+import subprocess
 import sys
 import time
 import uuid
@@ -15,8 +19,22 @@ import uuid
 import httpx
 
 BASE_URL = os.environ.get("S3_BASE_URL", "http://localhost:8001")
+SCOPE = os.environ.get("S3_SCOPE")
 FAILED_OUTPUT_LINES = 15   # config, no source
 MAX_WAIT_SECONDS = 600     # config, no source: the spec's target is well inside 5 minutes
+HTTP_TIMEOUT_SECONDS = 120  # config, no source: a busy small Azure replica answered a status call in 62 s (2026-12-09)
+
+
+def bearer_headers(scope, run=subprocess.run):
+    """{} locally; on Azure an Entra access token from `az account get-access-token --scope <scope>`."""
+    if not scope:
+        return {}
+    az = shutil.which("az") or "az"   # az.cmd on Windows
+    r = run([az, "account", "get-access-token", "--scope", scope, "--query", "accessToken", "-o", "tsv"],
+            capture_output=True, text=True, check=False)
+    if r.returncode != 0 or not r.stdout.strip():
+        raise SystemExit(f"could not get a sign-in token (run `az login`): {r.stderr.strip()[:300]}")
+    return {"Authorization": f"Bearer {r.stdout.strip()}"}
 
 
 def _short(text, n=100):
@@ -112,7 +130,7 @@ def main(argv=None, client=None, poll_seconds=1.0, ask=input, open_file=_open):
     p = argparse.ArgumentParser(prog="python -m s3", description="Ask the S3 code agent for a change.")
     p.add_argument("request", nargs="+", help='the request text, @file.md, or "show <run-id>"')
     a = p.parse_args(argv)
-    client = client or httpx.Client(base_url=BASE_URL, timeout=30)
+    client = client or httpx.Client(base_url=BASE_URL, timeout=HTTP_TIMEOUT_SECONDS, headers=bearer_headers(SCOPE))
 
     if a.request[0] == "show" and len(a.request) == 2:
         s = follow(client, a.request[1], poll_seconds)

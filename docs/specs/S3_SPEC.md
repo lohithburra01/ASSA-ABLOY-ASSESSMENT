@@ -237,17 +237,41 @@ renderer's own constants and fonts, the speed row's columns, and the drawing sty
 design guide and names no feature. Each request names its column, so a request places its value the same way
 on every run.
 
-### API (on the S1 app)
+### API (its own app)
+S3 runs as its own app (`app/s3_main.py`, image `Dockerfile.s3`, Azure Container App `assa-s3-app`), so
+nothing of S3 can change or disturb S1. It shares S1's resource group, registry, Container Apps
+environment and Postgres server, and only adds to them: its own image name, its own database
+(`refunds_s3`) with its own login, plus its own Key Vault, App Insights and Entra app registration
+(`infra/deploy_s3.sh`; `infra/teardown_s3.sh` deletes only these). The app scales to 0 replicas when idle
+and to at most 1, because a run lives in one replica's memory and disk. Size 1 vCPU / 2 GiB, measured
+in live runs (2026-12-09): at 0.5 GiB the container was killed for memory (exit 137); at 1 GiB the peak
+was 877 MB (App Insights metric WorkingSetBytes). The CLI waits up to 120 s per HTTP call, because a busy
+small replica answered one status call in 62 s.
+
+**Known limits on Azure (not fixed in this version):**
+- **Line endings in the diff.** The fixture is copied into the Linux image from a Windows checkout
+  (Windows line endings). When the agent edits a file there, the file is saved with Linux line endings,
+  so the diff marks every line of that file as changed (live run: `raceline_video.py` +1161/-1143 for a
+  change of about 20 lines). The code and checks are correct; only the review view is noisy. Runs on a
+  local machine are not affected. Fix: keep each file's existing line endings when a tool writes it.
+- **Update during a run.** Updating the app starts a new revision next to the old one for a short time.
+  The new replica's start-up check marks every in-progress run FAILED "workspace lost on restart", even a
+  run still alive on the old replica (seen once, 2026-12-09). Don't update while a run is in progress.
+- **Review right after the run.** With 0 replicas when idle, the replica stops after a few idle minutes,
+  and an unreviewed run's workspace goes with it. The CLI asks for the review straight after the run.
+
 - `POST /code-changes` with `{request}` and header `Idempotency-Key` → 202 `{run_id}`. The run continues
   in a background task.
 - `GET /code-changes/{id}` → status, steps with tool calls, criteria, diff, check output, risks, cost.
 - `GET /code-changes/{id}/frame.png` → the preview frame.
 - `POST /code-changes/{id}/review` with `{decision: accept|reject}` → wrap-up on accept. The reviewer is
   the signed-in user.
+- `GET /me` → who the platform signed in.
 
-On Azure every call goes through Microsoft sign-in. The CLI sends an Entra access token
-(`az account get-access-token`) as `Authorization: Bearer`, which Container Apps built-in auth
-validates. Locally, the S1 local auth mode is used.
+On Azure every call goes through Microsoft sign-in; a call without a valid token gets 401. The CLI asks
+the signed-in Azure CLI for an Entra access token to the S3 API's scope (`az account get-access-token
+--scope`) and sends it as `Authorization: Bearer`; Container Apps built-in auth validates it and passes the
+user's name in `X-MS-CLIENT-PRINCIPAL-NAME`. Locally, the `Reviewer` header names the reviewer.
 
 ### CLI
 `python -m s3 "<request>"` (or `@request.md`):
@@ -256,13 +280,16 @@ validates. Locally, the S1 local auth mode is used.
 3. On REVIEW_REQUESTED, print the summary, criteria, diff and checks, save and open the frame, then ask
    `accept? y/n`.
 
-`python -m s3 show <run-id>` reprints a past run. The base URL comes from config (local or Azure).
+`python -m s3 show <run-id>` reprints a past run. The base URL comes from `S3_BASE_URL` (local or Azure);
+`S3_SCOPE` switches on the Azure token.
 
 ### Storage and logs
 - Tables `s3_runs` (request, status, reason, criteria, plan, diff, check output, risks, frame path,
   reviewer, branch) and `s3_events` (one row per step and tool call: name, arguments, result summary,
   blocked yes/no, duration).
-- Every event is also a JSON log line with `run_id` (S1 logger → App Insights).
+- In its own database `refunds_s3`; the app's login may read, add and update rows only.
+- Every event is also a JSON log line with `run_id`, sent to S3's own App Insights
+  (`traces | where customDimensions.run_id == "<id>"`).
 - AI calls go through `app/ai.py`, so model, tokens, latency and cost are recorded per run.
 - On restart, runs still in progress become FAILED "workspace lost on restart" (the workspace is local
   disk). The PDF asks S3 for no resume.

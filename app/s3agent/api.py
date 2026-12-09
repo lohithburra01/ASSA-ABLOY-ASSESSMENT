@@ -1,4 +1,4 @@
-"""S3 API on the S1 app (spec "API"). On Azure every call is behind Microsoft sign-in."""
+"""S3 API (spec "API"), served by app/s3_main.py. On Azure every call is behind Microsoft sign-in."""
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
