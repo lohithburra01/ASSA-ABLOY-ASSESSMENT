@@ -8,5 +8,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY s3_fixture ./s3_fixture
+# Linux line endings for the fixture's text files: the checkout comes from Windows (CRLF), and an edit made
+# on Linux writes LF, which made the diff mark every line of an edited file as changed (live run 2026-12-09)
+RUN find s3_fixture -type f \( -name '*.py' -o -name '*.md' -o -name '*.json' -o -name '*.csv' -o -name '*.toml' -o -name '*.txt' \) -exec sed -i 's/\r$//' {} +
+# the renderer looks for fonts/ next to the run copies first (S3_WORK_ROOT=/tmp/s3, raceline_video.load_font);
+# without them Linux falls back to Pillow's small default font (live frame 2026-12-09)
+COPY docker_fonts/ /tmp/s3/fonts/
 EXPOSE 8000
 CMD ["uvicorn", "app.s3_main:app", "--host", "0.0.0.0", "--port", "8000"]

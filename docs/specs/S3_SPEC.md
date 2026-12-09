@@ -248,12 +248,15 @@ in live runs (2026-12-09): at 0.5 GiB the container was killed for memory (exit 
 was 877 MB (App Insights metric WorkingSetBytes). The CLI waits up to 120 s per HTTP call, because a busy
 small replica answered one status call in 62 s.
 
+The image fixes two Linux-only differences found in live runs (2026-12-09), both in `Dockerfile.s3`:
+- **Line endings:** the fixture comes from a Windows checkout (CRLF) and an edit on Linux writes LF, so the
+  diff marked every line of an edited file as changed (`raceline_video.py` +1161/-1143). The image converts
+  the fixture's text files to LF; after the fix the same change shows +17/-2.
+- **Fonts:** the renderer finds its Formula1 fonts only on the Windows machine, so Linux fell back to
+  Pillow's small default font. The image puts them in `fonts/` next to the run copies, the first place the
+  renderer looks. They are F1's fonts: kept out of git (`docker_fonts/README.md`), private image only.
+
 **Known limits on Azure (not fixed in this version):**
-- **Line endings in the diff.** The fixture is copied into the Linux image from a Windows checkout
-  (Windows line endings). When the agent edits a file there, the file is saved with Linux line endings,
-  so the diff marks every line of that file as changed (live run: `raceline_video.py` +1161/-1143 for a
-  change of about 20 lines). The code and checks are correct; only the review view is noisy. Runs on a
-  local machine are not affected. Fix: keep each file's existing line endings when a tool writes it.
 - **Update during a run.** Updating the app starts a new revision next to the old one for a short time.
   The new replica's start-up check marks every in-progress run FAILED "workspace lost on restart", even a
   run still alive on the old replica (seen once, 2026-12-09). Don't update while a run is in progress.

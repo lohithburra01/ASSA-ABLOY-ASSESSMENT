@@ -54,3 +54,6 @@ NOW_S3.md
 /docs/specs/S1_REFUND_SPEC.md
 /docs/specs/S1_SPEC.md
 /docs/system_map.html
+
+# F1 fonts: private image only, never in git (docker_fonts/README.md)
+docker_fonts/*.ttf
