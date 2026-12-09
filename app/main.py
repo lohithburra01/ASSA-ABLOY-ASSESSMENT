@@ -86,7 +86,10 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'se
 
 
 def _page_file(name, media_type):
-    return FileResponse(DASHBOARD / name, media_type=media_type, headers={"Content-Security-Policy": CSP})
+    # no-cache: the browser checks the ETag before reusing a copy, so a deploy never leaves old JS running
+    # (MDN "HTTP caching": without Cache-Control browsers guess freshness from Last-Modified).
+    return FileResponse(DASHBOARD / name, media_type=media_type,
+                        headers={"Content-Security-Policy": CSP, "Cache-Control": "no-cache"})
 
 
 @app.get("/dashboard", include_in_schema=False)

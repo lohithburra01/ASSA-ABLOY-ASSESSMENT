@@ -213,3 +213,10 @@ Model: openrouter/openai/gpt-4o-mini, temperature 0. Raw runs: one pass over ans
 - **Why it happened:** the code-only rejection template (trust ticket 03) always names the invoice; with no invoice the filler prints "(not identified)".
 - **Fix:** with no invoice, code drops "on invoice {invoice}" from the template before filling it.
 - **Proof:** `tests/test_api_rejection_replies.py::test_staff_rejection_of_a_claim_with_no_invoice_does_not_mention_a_missing_invoice`.
+
+## B17. After a deploy the staff screen runs old JavaScript (found live on Azure, 2026-12-09, trust ticket 08) — FIXED
+- **What happened:** right after deploying trust tickets 01–07, the Azure staff queue showed no note box and the decision buttons were clickable with no note, i.e. the page from before ticket 05. The server's own `/dashboard/app.js` already had the new code (`staff-note`).
+- **Why it happened:** the dashboard files were sent without a `Cache-Control` header, so Chrome guessed its old copy was still fresh (heuristic caching from `Last-Modified`) and didn't ask the server. Trust still held on the server (a decision without a 5+ character note is refused), but staff saw the wrong screen.
+- **How it was found:** live Chrome check on Azure; counted `.staff-note` boxes on the page (0) and compared with the server's file fetched with `cache: 'no-store'`.
+- **Fix:** `/dashboard`, `app.js` and `app.css` are sent with `Cache-Control: no-cache`: the browser checks the ETag with the server before reusing a copy (MDN, "HTTP caching": heuristic caching, `no-cache`).
+- **Proof:** `tests/test_api_dashboard.py::test_page_files_are_revalidated_so_a_deploy_never_leaves_old_javascript_running` (red before the fix: no cache-control header), then the live Chrome check after redeploy.

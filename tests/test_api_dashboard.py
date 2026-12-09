@@ -27,6 +27,15 @@ def test_page_is_served_with_a_same_origin_only_csp_and_has_both_halves():
         assert TestClient(app).get(f).status_code == 200
 
 
+def test_page_files_are_revalidated_so_a_deploy_never_leaves_old_javascript_running():
+    # B17: without Cache-Control the browser guessed the old app.js was still fresh after a deploy
+    # (MDN "HTTP caching": heuristic caching; "no-cache" = check with the server before reuse).
+    for f in ["/dashboard", "/dashboard/app.js", "/dashboard/app.css"]:
+        r = TestClient(app).get(f)
+        assert r.headers["cache-control"] == "no-cache"
+        assert r.headers.get("etag")                # revalidation is a cheap 304 when nothing changed
+
+
 def _report(name):
     import json
     from pathlib import Path
